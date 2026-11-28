@@ -98,6 +98,10 @@ curl.exe -s -X POST http://127.0.0.1:8001/rec/similar -H "content-type: applicat
 
 Ranking is by cosine similarity only: a popularity bonus was measured to outweigh similarity even with small weights, so it waits for the Phase 9 evaluation (see [docs/learning/similar-to-x.md](docs/learning/similar-to-x.md)). Typical latency on a laptop: p95 13 ms for one seed, 22 ms for two seeds with a filter.
 
+### Accounts
+
+Register at http://localhost:5173/register (or `POST /api/auth/register`); the API returns a JWT that both services accept (`Authorization: Bearer <token>`). Logged in, "similar to" never returns a movie you have already watched (once your Letterboxd history is imported, Phase 7). Set a real `JWT_SECRET` in `.env` first: the services refuse the example value (see `.env.example` for a one-line generator).
+
 ### Database migrations
 
 `make up` applies migrations automatically (the one-shot `migrate` service runs `alembic upgrade head` before the other services start). After changing `libs/common/src/common/models.py`:

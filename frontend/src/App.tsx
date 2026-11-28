@@ -1,15 +1,60 @@
+import { Link, Route, Routes } from "react-router";
+
 import { ServiceStatus } from "./components/ServiceStatus.tsx";
 import { SimilarFinder } from "./components/SimilarFinder.tsx";
+import { AccountPage, RequireAuth } from "./pages/AccountPage.tsx";
+import { LoginPage, RegisterPage } from "./pages/AuthPages.tsx";
+import { useSession } from "./session.ts";
+
+function Header() {
+  const session = useSession();
+  return (
+    <header className="flex items-start justify-between gap-4">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+          <Link to="/">CineMatch</Link>
+        </h1>
+        <p className="mt-1 text-ink-2">Find films like the ones you love.</p>
+      </div>
+      <nav aria-label="Account" className="pt-1.5">
+        {session ? (
+          <Link
+            to="/account"
+            className="flex h-10 items-center rounded-full border border-line px-4 text-sm font-semibold hover:bg-card"
+          >
+            {session.user.display_name}
+          </Link>
+        ) : (
+          <Link
+            to="/login"
+            className="flex h-10 items-center rounded-full border border-line px-4 text-sm font-semibold hover:bg-card"
+          >
+            Log in
+          </Link>
+        )}
+      </nav>
+    </header>
+  );
+}
 
 export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-10 px-4 pt-10 pb-16 sm:px-6 lg:px-8">
-        <header>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">CineMatch</h1>
-          <p className="mt-1 text-ink-2">Find films like the ones you love.</p>
-        </header>
-        <SimilarFinder />
+        <Header />
+        <Routes>
+          <Route path="/" element={<SimilarFinder />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route
+            path="/account"
+            element={
+              <RequireAuth>
+                <AccountPage />
+              </RequireAuth>
+            }
+          />
+        </Routes>
       </main>
       {/* TMDB's terms of use require this notice and their logo, less prominent than ours. */}
       <footer className="border-t border-line">

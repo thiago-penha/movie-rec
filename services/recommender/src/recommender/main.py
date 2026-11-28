@@ -3,12 +3,14 @@ import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Response
-from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 # get_session closes the session after the request, which rolls back the read-only
 # transaction and with it the SET LOCAL settings of the vector search.
+from common.auth import OptionalUser
 from common.db import get_session, ping
+from common.errors import ApiError, add_error_handler
+from recommender import repository
 from recommender.schemas import MovieOut, SimilarItem, SimilarRequest, SimilarResponse
 from recommender.similar import SeedNotFoundError, similar
 
@@ -23,6 +25,7 @@ app = FastAPI(
     redoc_url=None,
     openapi_url="/rec/openapi.json",
 )
+add_error_handler(app)
 
 router = APIRouter(prefix="/rec")
 
@@ -37,9 +40,16 @@ def health(response: Response) -> dict[str, str]:
     return {"status": "ok" if db_ok else "error", "db": "ok" if db_ok else "error"}
 
 
-@router.post("/similar", response_model=SimilarResponse, responses={404: {}})
-def similar_movies(request: SimilarRequest, session: Annotated[Session, Depends(get_session)]):
+@router.post("/similar", response_model=SimilarResponse, responses={401: {}, 404: {}})
+def similar_movies(
+    request: SimilarRequest,
+    session: Annotated[Session, Depends(get_session)],
+    # Optional login: anonymous users get plain results; logged-in users never get
+    # back a movie they have watched (decision 006). A bad token is a 401.
+    user: OptionalUser,
+):
     start = time.perf_counter()
+    watched = repository.watched_movie_ids(session, user.id) if user else []
     try:
         results = similar(
             session,
@@ -47,11 +57,10 @@ def similar_movies(request: SimilarRequest, session: Annotated[Session, Depends(
             k=request.k,
             strategy=request.strategy,
             filters=request.filters,
+            exclude_ids=watched,
         )
     except SeedNotFoundError as error:
-        return JSONResponse(
-            status_code=404, content={"detail": str(error), "code": "seed_not_found"}
-        )
+        raise ApiError(404, "seed_not_found", str(error)) from None
     log.info(
         "similar seeds=%d strategy=%s k=%d results=%d took=%.1fms",
         len(request.movie_ids),

@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Fragment, useId, useState } from "react";
 
 import { type Filters, findSimilar, type MovieHit } from "../api.ts";
+import { useSession } from "../session.ts";
 import { MovieSearch } from "./MovieSearch.tsx";
 import { Results } from "./Results.tsx";
 
@@ -88,11 +89,14 @@ export function SimilarFinder() {
   // means the button was never pressed. Seed changes after that update the results
   // right away.
   const [applied, setApplied] = useState<Filters | null>(null);
+  const session = useSession();
   const ids = seeds.map((seed) => seed.id);
   const activeFilters = Object.values(inputs).filter((value) => value.trim()).length;
 
   const similar = useQuery({
-    queryKey: ["similar", ids, applied],
+    // The user is part of the key: logged in, watched movies are left out, so the
+    // same seeds give different results after logging in or out.
+    queryKey: ["similar", ids, applied, session?.user.id],
     queryFn: () => findSimilar(ids, applied!),
     enabled: applied !== null && ids.length > 0,
     // Keep showing the previous results while the new ones load (no blank flash
