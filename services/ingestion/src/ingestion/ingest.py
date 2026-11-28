@@ -7,10 +7,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from common import jobs
 from common.config import get_settings
 from common.models import Movie
 from ingestion.mapper import details_to_row
@@ -135,9 +136,16 @@ async def seed(session: Session, limit: int) -> SeedReport:
 
 
 async def ingest_movie(session: Session, tmdb_id: int) -> None:
-    """Fetch and upsert one movie (the `ingest_movie` job). Raises if it cannot."""
+    """Fetch and upsert one movie (the `ingest_movie` job), then queue its embedding.
+
+    Raises if TMDB does not have it.
+    """
     async with TmdbClient(tmdb_token()) as tmdb:
         details = await tmdb.movie_details(tmdb_id)
     if details is None:
         raise LookupError(f"tmdb_id={tmdb_id} not found on TMDB")
     upsert_movies(session, [details_to_row(details)])
+    movie_id = session.scalar(select(Movie.id).where(Movie.tmdb_id == tmdb_id))
+    # A separate job, so a failed embedding retries on its own without calling TMDB
+    # again. If the worker dies between the two commits, `embed --all` catches it up.
+    jobs.enqueue(session, "embed_movies", {"movie_ids": [movie_id]})
