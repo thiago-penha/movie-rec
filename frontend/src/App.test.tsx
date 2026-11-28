@@ -1,20 +1,12 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import App from "./App.tsx";
+import { renderWithClient } from "./test/render.tsx";
 import { server } from "./test/server.ts";
 
-function renderApp() {
-  // A fresh client per test so cached results never leak between tests.
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <App />
-    </QueryClientProvider>,
-  );
-}
+const renderApp = () => renderWithClient(<App />);
 
 describe("App", () => {
   it("shows the title", () => {
@@ -22,8 +14,9 @@ describe("App", () => {
     expect(screen.getByRole("heading", { name: "CineMatch" })).toBeInTheDocument();
   });
 
-  it("shows the TMDB attribution", () => {
+  it("shows the TMDB attribution and logo", () => {
     renderApp();
+    expect(screen.getByRole("img", { name: "TMDB" })).toHaveAttribute("src", "/tmdb-logo.svg");
     expect(
       screen.getByText(/uses the TMDB API but is not endorsed or certified by TMDB/),
     ).toBeInTheDocument();
