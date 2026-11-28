@@ -111,13 +111,16 @@ def _decode(raw: bytes, name: str) -> str:
 def _rows(files: dict[str, str], name: str) -> list[dict[str, str]]:
     if name not in files:
         return []
-    reader = csv.DictReader(io.StringIO(files[name]))
+    # restval="": a short (truncated) row gets "" for its missing columns instead of None,
+    # so the parsers below see an empty value, not a crash.
+    reader = csv.DictReader(io.StringIO(files[name]), restval="")
     missing = [column for column in WANTED[name] if column not in (reader.fieldnames or [])]
     if missing:
         raise ExportError(
             "missing_columns", f"{name} is missing the columns: {', '.join(missing)}."
         )
-    return list(reader)
+    # A row without a URI cannot be merged with the other files: skip it.
+    return [row for row in reader if row["Letterboxd URI"].strip()]
 
 
 def title_key(name: str, year: int | None) -> tuple[str, int | None]:
