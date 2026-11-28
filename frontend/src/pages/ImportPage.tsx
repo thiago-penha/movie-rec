@@ -4,19 +4,18 @@ import { Link } from "react-router";
 
 import {
   deleteMyMovies,
+  errorMessage,
   getImport,
   getMyMovies,
-  HttpError,
   type ImportStatus,
   uploadExport,
 } from "../api.ts";
 
 // How often to ask for progress while matching runs (spec Phase 7).
 export const POLL_MS = 2000;
-
-function errorMessage(error: unknown): string {
-  return error instanceof HttpError ? error.message : "Could not reach CineMatch. Try again.";
-}
+// A failed import is not final: the worker retries it with backoff (30 s, 1 min, 2 min...),
+// so keep asking, less often, until it is done.
+export const RETRY_POLL_MS = 30_000;
 
 function DropZone({ onFile, busy }: { onFile: (file: File) => void; busy: boolean }) {
   const [dragging, setDragging] = useState(false);
@@ -202,7 +201,8 @@ export function ImportPage() {
     // Ask again every 2 s until the matching has finished.
     refetchInterval: (query) => {
       const current = query.state.data?.status;
-      return current === "done" || current === "failed" ? false : POLL_MS;
+      if (current === "done") return false;
+      return current === "failed" ? RETRY_POLL_MS : POLL_MS;
     },
   });
   const finished = status.data?.status === "done";

@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import App from "../App.tsx";
 import type { HistoryEntry, ImportStatus } from "../api.ts";
+import { RETRY_POLL_MS } from "./ImportPage.tsx";
 import { setSession } from "../session.ts";
 import { renderWithClient } from "../test/render.tsx";
 import { ana, server } from "../test/server.ts";
@@ -82,6 +83,31 @@ describe("importing from Letterboxd", () => {
     expect(screen.getByRole("link", { name: "Find similar films →" })).toHaveAttribute("href", "/");
     expect(screen.getByText("1 films not found in our catalog")).toBeInTheDocument();
     expect(screen.getByText(/several possible matches/)).toBeInTheDocument();
+  });
+
+  it("keeps polling after a failure, because the worker retries it", async () => {
+    // Fake timers that still advance on their own: msw and React need real time to pass,
+    // while advanceTimersByTime skips the 30 s wait between retry polls.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      logIn();
+      const answers = [
+        status({ status: "failed", matched_entries: 0, error: "Matching failed; retrying in a few minutes." }),
+      ];
+      server.use(
+        http.post("*/api/letterboxd/imports", () => HttpResponse.json({ import_id: "imp-1" }, { status: 202 })),
+        http.get("*/api/letterboxd/imports/imp-1", () => HttpResponse.json(answers.shift() ?? status({}))),
+      );
+      renderWithClient(<App />, { route: "/import" });
+
+      chooseFile();
+
+      expect(await screen.findByText("Matching failed; retrying in a few minutes.")).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(RETRY_POLL_MS));
+      expect(await screen.findByText("Your history is ready")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows the server's reason when the file is refused", async () => {

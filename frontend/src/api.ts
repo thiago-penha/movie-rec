@@ -41,6 +41,12 @@ export class HttpError extends Error {
   }
 }
 
+/** What to show the user for a failed call. */
+export function errorMessage(error: unknown): string {
+  // The backend's `detail` is written for people (spec §8); a failed fetch is not.
+  return error instanceof HttpError ? error.message : "Could not reach CineMatch. Try again.";
+}
+
 async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
   const session = getSession();
   const headers = new Headers(init.headers);
