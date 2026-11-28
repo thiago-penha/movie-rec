@@ -55,6 +55,10 @@ class SimilarItem(BaseModel):
         description="One seed or centroid: cosine similarity (+ popularity prior). "
         "rrf: fused rank score, only meaningful for ordering."
     )
+    similarity: float = Field(
+        description="Cosine similarity to the closest seed (or to the centroid): what the "
+        "UI shows. E5 similarities sit in a narrow band (~0.8-0.95)."
+    )
 
 
 class SimilarResponse(BaseModel):

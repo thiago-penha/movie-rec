@@ -61,7 +61,7 @@ curl localhost:8001/rec/health   # {"status":"ok","db":"ok"}
 
 In Windows PowerShell, `curl` is an alias for `Invoke-WebRequest`: type `curl.exe` instead.
 
-Open http://localhost:5173: both services should show **ok**. API docs: http://localhost:8000/api/docs and http://localhost:8001/rec/docs.
+Open http://localhost:5173: search a movie, pick up to 5, and press **Find similar**. The footer shows both services as **ok**. API docs: http://localhost:8000/api/docs and http://localhost:8001/rec/docs.
 
 Other commands: `make test`, `make lint`, `make fmt`, `make logs`, `make down`. Run `make help` for the full list.
 

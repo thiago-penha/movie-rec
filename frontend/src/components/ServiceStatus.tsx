@@ -36,12 +36,9 @@ export function ServiceStatus({ name, url }: Props) {
   }
 
   return (
-    <div className="flex items-center justify-between rounded-lg border border-gray-200 px-4 py-3">
-      <span className="font-mono">{name}</span>
-      <span className="flex items-center gap-2" data-testid={`status-${name}`}>
-        <span className={`h-2.5 w-2.5 rounded-full ${color}`} aria-hidden="true" />
-        {label}
-      </span>
-    </div>
+    <span className="flex items-center gap-1.5 text-xs" data-testid={`status-${name}`}>
+      <span className={`h-2 w-2 rounded-full ${color}`} aria-hidden="true" />
+      <span className="font-mono">{name}</span> {label}
+    </span>
   );
 }

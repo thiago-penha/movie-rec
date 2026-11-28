@@ -1,6 +1,7 @@
 """Database engine and session factory, shared by all services."""
 
 import logging
+from collections.abc import Iterator
 from functools import cache
 
 from sqlalchemy import Engine, create_engine, text
@@ -33,6 +34,12 @@ def get_sessionmaker() -> sessionmaker[Session]:
     # expire_on_commit=False: objects stay readable after commit() without a new
     # query. The job queue functions commit and then return the job.
     return sessionmaker(get_engine(), expire_on_commit=False)
+
+
+def get_session() -> Iterator[Session]:
+    """FastAPI dependency: one session per request, closed (and rolled back) at the end."""
+    with get_sessionmaker()() as session:
+        yield session
 
 
 def ping() -> bool:

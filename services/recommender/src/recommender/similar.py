@@ -3,6 +3,7 @@
 import math
 from collections import defaultdict
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import numpy as np
 from sqlalchemy.orm import Session
@@ -25,10 +26,19 @@ class SeedNotFoundError(LookupError):
         self.movie_ids = movie_ids
 
 
-def with_prior(candidates: list[tuple[Movie, float]], weight: float) -> list[tuple[Movie, float]]:
+@dataclass
+class Result:
+    movie: Movie
+    score: float  # what the list is sorted by
+    similarity: float  # cosine similarity to the closest seed (or the centroid)
+
+
+def with_prior(candidates: list[tuple[Movie, float]], weight: float) -> list[Result]:
     """Add the popularity prior and sort, best first."""
-    scored = [(movie, sim + weight * math.log1p(movie.vote_count)) for movie, sim in candidates]
-    return sorted(scored, key=lambda pair: pair[1], reverse=True)
+    scored = [
+        Result(movie, sim + weight * math.log1p(movie.vote_count), sim) for movie, sim in candidates
+    ]
+    return sorted(scored, key=lambda result: result.score, reverse=True)
 
 
 def rrf(rankings: Sequence[Sequence[int]]) -> dict[int, float]:
@@ -54,13 +64,13 @@ def similar(
     # Popularity prior: score = similarity + weight * log(1 + votes). The API keeps it
     # at 0 (decision 020): even 0.02 outweighs similarity. Phase 9 sweeps it here.
     prior_weight: float = 0.0,
-) -> list[tuple[Movie, float]]:
+) -> list[Result]:
     seeds = list(dict.fromkeys(movie_ids))  # dedupe, keep order
     vectors = repository.seed_vectors(session, seeds)
     if missing := set(seeds) - vectors.keys():
         raise SeedNotFoundError(missing)
 
-    def search(vector: np.ndarray) -> list[tuple[Movie, float]]:
+    def search(vector: np.ndarray) -> list[Result]:
         found = repository.search(
             session, vector, exclude_ids=seeds, filters=filters, limit=CANDIDATES
         )
@@ -73,7 +83,13 @@ def similar(
         return search(centroid / np.linalg.norm(centroid))[:k]
 
     rankings = [search(vectors[seed]) for seed in seeds]
-    movies = {movie.id: movie for ranking in rankings for movie, _ in ranking}
-    fused = rrf([[movie.id for movie, _ in ranking] for ranking in rankings])
-    best = sorted(fused.items(), key=lambda pair: pair[1], reverse=True)[:k]
-    return [(movies[movie_id], score) for movie_id, score in best]
+    # A movie found by several seeds shows its similarity to the closest one.
+    closest: dict[int, Result] = {}
+    for ranking in rankings:
+        for result in ranking:
+            best = closest.get(result.movie.id)
+            if best is None or result.similarity > best.similarity:
+                closest[result.movie.id] = result
+    fused = rrf([[result.movie.id for result in ranking] for ranking in rankings])
+    top = sorted(fused.items(), key=lambda pair: pair[1], reverse=True)[:k]
+    return [Result(closest[i].movie, score, closest[i].similarity) for i, score in top]

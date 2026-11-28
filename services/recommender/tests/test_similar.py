@@ -22,6 +22,9 @@ def test_prior_weight_zero_keeps_similarity_order_and_a_large_one_favours_votes(
     popular = Movie(id=2, vote_count=40_000)
     candidates = [(niche, 0.92), (popular, 0.90)]
 
-    assert [movie.id for movie, _ in with_prior(candidates, 0.0)] == [1, 2]
+    assert [result.movie.id for result in with_prior(candidates, 0.0)] == [1, 2]
     # log(1 + 40000) - log(1 + 100) = 6.0, so 0.02 adds 0.12: far more than the 0.02 gap.
-    assert [movie.id for movie, _ in with_prior(candidates, 0.02)] == [2, 1]
+    boosted = with_prior(candidates, 0.02)
+    assert [result.movie.id for result in boosted] == [2, 1]
+    # The prior changes the order, never the similarity the UI shows.
+    assert [result.similarity for result in boosted] == [0.90, 0.92]
