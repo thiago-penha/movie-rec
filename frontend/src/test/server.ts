@@ -35,6 +35,12 @@ const neighbours: Record<number, Movie[]> = {
   3: [catalog.aliens],
 };
 
+export const ana = { id: "u-1", email: "ana@example.com", display_name: "Ana" };
+export const PASSWORD = "correct horse";
+
+const token = (user: typeof ana) =>
+  HttpResponse.json({ access_token: "token-for-ana", token_type: "bearer", expires_in: 3600, user });
+
 // Default handlers: every service healthy, a tiny catalog. Tests override them
 // with server.use().
 export const handlers = [
@@ -47,6 +53,24 @@ export const handlers = [
         .filter((m) => m.title.toLowerCase().includes(q))
         .map(hit),
     );
+  }),
+  http.post("*/api/auth/login", async ({ request }) => {
+    const { email, password } = (await request.json()) as { email: string; password: string };
+    if (email === ana.email && password === PASSWORD) return token(ana);
+    return HttpResponse.json(
+      { detail: "Wrong email or password.", code: "invalid_credentials" },
+      { status: 401 },
+    );
+  }),
+  http.post("*/api/auth/register", async ({ request }) => {
+    const { email, display_name } = (await request.json()) as { email: string; display_name: string };
+    if (email === ana.email) {
+      return HttpResponse.json(
+        { detail: "An account with this email already exists.", code: "email_taken" },
+        { status: 409 },
+      );
+    }
+    return token({ id: "u-2", email, display_name });
   }),
   http.post("*/rec/similar", async ({ request }) => {
     const { movie_ids } = (await request.json()) as { movie_ids: number[] };
