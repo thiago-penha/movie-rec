@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     # Changing the model means re-embedding every movie (vectors from different models
     # are not comparable). Rows store model_name, so old and new can coexist meanwhile.
     embedding_model: str = "intfloat/multilingual-e5-small"
+    # Signs and verifies the access tokens, in api and recommender alike. Optional here
+    # so services that never touch tokens (ingestion) start without it; common.auth
+    # refuses a missing, short or example value when a token is made or checked.
+    jwt_secret: SecretStr | None = None
 
 
 @cache

@@ -4,9 +4,11 @@ version = "0.1.0"
 description = "Shared code for CineMatch services: config, database, models, embeddings."
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.115",
     "pgvector>=0.5",
     "psycopg[binary]>=3.3",
     "pydantic-settings>=2.16",
+    "pyjwt>=2.10",
     "sqlalchemy>=2.1",
 ]
 

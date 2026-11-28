@@ -25,6 +25,9 @@ if not make_url(TEST_DATABASE_URL).database.endswith("_test"):
 # Overwrite (not setdefault) before any test imports common.db: even with a
 # DATABASE_URL in the shell, the code under test can only reach the test database.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+# A fixed secret for tests only: tokens made by the api tests must verify in the
+# recommender tests, exactly as with the real shared JWT_SECRET.
+os.environ["JWT_SECRET"] = "test-only-secret-0123456789abcdef0123456789"
 
 ALEMBIC_INI = Path(__file__).parent / "db" / "alembic.ini"
 
