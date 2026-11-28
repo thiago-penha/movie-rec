@@ -120,13 +120,19 @@ class Movie(Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (
-        # Trigram index: makes `title ILIKE '%matr%'` and similarity() fast, which
-        # autocomplete and fuzzy Letterboxd title matching need.
-        Index(
-            "ix_movies_title_trgm",
-            "title",
-            postgresql_using="gin",
-            postgresql_ops={"title": "gin_trgm_ops"},
+        # Trigram indexes: make `title ILIKE '%matr%'` and the `%` similarity operator fast,
+        # which autocomplete and fuzzy Letterboxd title matching need. The similarity()
+        # *function* never uses them: filter with `%`, then order by similarity().
+        # Both titles are indexed because an OR over the two can only use indexes if
+        # every side has one.
+        *(
+            Index(
+                f"ix_movies_{column}_trgm",
+                column,
+                postgresql_using="gin",
+                postgresql_ops={column: "gin_trgm_ops"},
+            )
+            for column in ("title", "original_title")
         ),
     )
 

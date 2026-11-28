@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 
-import { HttpError, login, register } from "../api.ts";
+import { errorMessage, login, register } from "../api.ts";
 import { useSession } from "../session.ts";
 
 function Field(props: {
@@ -37,11 +37,6 @@ function Field(props: {
       )}
     </div>
   );
-}
-
-function errorMessage(error: unknown): string {
-  // The backend's `detail` is written for people (spec §8); a failed fetch is not.
-  return error instanceof HttpError ? error.message : "Could not reach CineMatch. Try again.";
 }
 
 /** Where to go after logging in: back to the page that asked for it, or home. */

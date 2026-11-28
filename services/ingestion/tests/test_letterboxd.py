@@ -136,7 +136,7 @@ def history(db_session):
     user = User(email="ana@example.com", password_hash="x", display_name="Ana")
     db_session.add(user)
     db_session.flush()
-    letterboxd_import = LetterboxdImport(user_id=user.id, filename="export.zip", total_entries=9)
+    letterboxd_import = LetterboxdImport(user_id=user.id, filename="export.zip", total_entries=10)
     db_session.add(letterboxd_import)
     db_session.flush()
     entries = [
@@ -149,6 +149,7 @@ def history(db_session):
         ("Some Fan Edit", 2020),  # TMDB has results, none is this
         ("Nothing At All", 2020),  # TMDB has nothing
         ("Flaky Film", 2020),  # TMDB keeps failing for this one
+        ("Lost Details", 2020),  # found by the search, but its details keep failing
     ]
     for i, (name, year) in enumerate(entries):
         db_session.add(
@@ -187,10 +188,19 @@ def mock_tmdb() -> None:
                     "release_date": "2020-01-01",
                 }
             ],
+            "Lost Details": [
+                {
+                    "id": 777,
+                    "title": "Lost Details",
+                    "original_title": "",
+                    "release_date": "2020-05-01",
+                }
+            ],
         }.get(query, [])
         return httpx.Response(200, json={"results": results})
 
     respx.get(f"{BASE_URL}/search/movie").mock(side_effect=search)
+    respx.get(f"{BASE_URL}/movie/777").mock(return_value=httpx.Response(500))
     cleo = INTERSTELLAR | {"id": 499, "title": "Cléo from 5 to 7", "release_date": "1962-04-11"}
     respx.get(f"{BASE_URL}/movie/499").mock(return_value=httpx.Response(200, json=cleo))
 
@@ -220,6 +230,7 @@ async def test_the_job_matches_locally_then_on_tmdb(db_session, history, monkeyp
     assert rows["Some Fan Edit"].match_status == "ambiguous"
     assert rows["Nothing At All"].match_status == "not_found"
     assert rows["Flaky Film"].match_status == "pending"  # left for a later retry
+    assert rows["Lost Details"].match_status == "pending"  # same: not a sticky "not_found"
 
     letterboxd_import = db_session.get(LetterboxdImport, import_id)
     assert (letterboxd_import.status, letterboxd_import.matched_entries) == ("done", 6)
@@ -247,6 +258,6 @@ def test_a_failed_match_shows_on_the_import_and_the_job_retries(
     db_session.expire_all()
     letterboxd_import = db_session.get(LetterboxdImport, import_id)
     assert letterboxd_import.status == "failed"
-    assert "retried" in letterboxd_import.error
+    assert "retrying" in letterboxd_import.error
     job = db_session.scalar(select(Job))
     assert (job.status, job.attempts) == ("queued", 1)  # back in the queue, with backoff

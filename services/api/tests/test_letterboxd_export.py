@@ -77,6 +77,15 @@ def test_a_single_ratings_or_watched_csv_is_accepted_and_merges_only(export) -> 
     assert len(ratings) == 17 and len(watched) == 18
 
 
+def test_a_truncated_row_is_skipped_not_a_crash() -> None:
+    data = b"Date,Name,Year,Letterboxd URI,Rating\n2026-01-01,Heat,1995,https://boxd.it/x,4\n"
+    data += b"2026-01-02,Alien\n"  # cut short, e.g. by hand editing
+
+    entries, _ = read_upload("ratings.csv", data)
+
+    assert [(entry.name, entry.rating) for entry in entries] == [("Heat", 4.0)]
+
+
 def test_title_key_ignores_case_accents_and_spacing() -> None:
     assert title_key("Amélie", 2001) == title_key("  amelie ", 2001)
     assert title_key("Amélie", 2001) != title_key("Amélie", 2002)

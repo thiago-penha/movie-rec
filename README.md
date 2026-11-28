@@ -4,7 +4,7 @@ Movie recommendations from what you already love. Pick a few films, or upload yo
 
 Built as a portfolio and learning project: a small service-based monorepo with PostgreSQL + pgvector, embeddings, RAG and a LangGraph agent.
 
-> Status: Phase 0 (repository skeleton). Features arrive phase by phase.
+> Status: Phase 7 (Letterboxd import). Features arrive phase by phase.
 
 ## Architecture
 
