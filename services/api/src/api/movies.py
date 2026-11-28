@@ -25,6 +25,11 @@ class MovieHit(BaseModel):
     poster_url: str | None
 
 
+def poster_url(poster_path: str | None) -> str | None:
+    """Small poster for lists (TMDB serves images by size, w92 = 92 px wide)."""
+    return f"{THUMBNAIL_BASE_URL}{poster_path}" if poster_path else None
+
+
 def _escape_like(text: str) -> str:
     # The user's text goes inside a LIKE pattern: without this, "%" or "_" would act
     # as wildcards ("100%" would match every title containing "100").
@@ -79,7 +84,7 @@ def search_movies(
             tmdb_id=movie.tmdb_id,
             title=movie.title,
             year=movie.year,
-            poster_url=f"{THUMBNAIL_BASE_URL}{movie.poster_path}" if movie.poster_path else None,
+            poster_url=poster_url(movie.poster_path),
         )
         for movie in search(session, q, limit)
     ]

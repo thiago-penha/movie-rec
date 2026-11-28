@@ -12,13 +12,13 @@ from sqlalchemy.orm import Session
 
 from api.auth import limiter
 from api.letterboxd_export import MAX_UPLOAD_BYTES, Entry, ExportError, read_upload
+from api.movies import poster_url
 from common import jobs
 from common.auth import CurrentUser
 from common.db import get_session
 from common.errors import ApiError
 from common.models import LetterboxdImport, Movie, User, UserMovie
 
-THUMBNAIL_BASE_URL = "https://image.tmdb.org/t/p/w92"
 # Rows per INSERT: Postgres allows 65,535 parameters per statement, 12 per row here.
 INSERT_BATCH = 1000
 UNMATCHED = ("ambiguous", "not_found")
@@ -117,9 +117,12 @@ def store_import(
 
     if full_export:
         # The ZIP is the whole history: a film removed on Letterboxd goes away here too.
-        uris = [entry.uri for entry in entries]
+        # Every film in this upload now carries this import's id (the upsert set it), so
+        # the rows still pointing at an older import are exactly the removed films.
         session.execute(
-            delete(UserMovie).where(UserMovie.user_id == user.id, UserMovie.lb_uri.not_in(uris))
+            delete(UserMovie).where(
+                UserMovie.user_id == user.id, UserMovie.import_id != letterboxd_import.id
+            )
         )
 
     counts = dict(
@@ -210,9 +213,7 @@ def my_movies(
                 id=movie.id,
                 title=movie.title,
                 year=movie.year,
-                poster_url=f"{THUMBNAIL_BASE_URL}{movie.poster_path}"
-                if movie.poster_path
-                else None,
+                poster_url=poster_url(movie.poster_path),
             )
             if movie
             else None,
