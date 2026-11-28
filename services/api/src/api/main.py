@@ -1,5 +1,6 @@
 from fastapi import APIRouter, FastAPI, Response
 
+from api import movies
 from common.db import ping
 
 # Every route lives under /api, so Caddy (prod) and the Vite proxy (dev) can route
@@ -24,4 +25,5 @@ def health(response: Response) -> dict[str, str]:
     return {"status": "ok" if db_ok else "error", "db": "ok" if db_ok else "error"}
 
 
+router.include_router(movies.router)
 app.include_router(router)
