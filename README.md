@@ -78,6 +78,15 @@ docker compose run --rm ingestion python -m ingestion.cli seed --limit 10000   #
 
 The seed takes the most voted movies on TMDB (at least 200 votes) and upserts them on `tmdb_id`, so running it again updates movies instead of duplicating them. Full seed on a laptop (Nov 2026): **~6 min** (366 s) for 9,996 movies. TMDB discover stops at 10,000 results, and a few movies appear on two pages while the ranking shifts, so the catalog ends slightly under 10k.
 
+### Embeddings
+
+```bash
+docker compose run --rm ingestion python -m ingestion.cli embed --all                     # ~12 min the first time, then only changed movies
+docker compose run --rm ingestion python -m ingestion.cli neighbors "Interstellar" --k 10 # explore the nearest movies
+```
+
+The model (`intfloat/multilingual-e5-small`, ~120 MB) downloads once into the `hf-cache` Docker volume. Movies added on demand (`ingest_movie` job) are embedded automatically by the worker. Observations so far: [docs/learning/embeddings.md](docs/learning/embeddings.md).
+
 ### Database migrations
 
 `make up` applies migrations automatically (the one-shot `migrate` service runs `alembic upgrade head` before the other services start). After changing `libs/common/src/common/models.py`:
