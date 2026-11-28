@@ -51,7 +51,7 @@ def _match_letterboxd_import(session: Session, payload: dict[str, Any]) -> None:
         letterboxd_import = session.get(LetterboxdImport, import_id)
         if letterboxd_import is not None:
             letterboxd_import.status = "failed"
-            letterboxd_import.error = "Matching failed; it will be retried automatically."
+            letterboxd_import.error = "Matching failed; retrying in a few minutes."
             session.commit()
         raise error
 

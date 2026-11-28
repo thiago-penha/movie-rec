@@ -39,7 +39,7 @@ MAX_YEAR_GAP = 1
 # re-release, or another work with the same title ("Scenes from a Marriage" 2021, the
 # series, vs the 1974 film re-released in 2021).
 MAX_PREMIERE_LEAD = 3
-# Candidates fetched from our catalog per row, by trigram similarity (index-backed).
+# Candidates fetched from our catalog per row, by trigram similarity.
 LOCAL_CANDIDATES = 10
 TMDB_RESULTS_CHECKED = 5
 PROGRESS_EVERY = 25
@@ -115,14 +115,12 @@ def local_candidates(session: Session, name: str) -> list[Candidate]:
     )
     rows = session.execute(
         select(Movie.id, Movie.title, Movie.original_title, Movie.year, Movie.vote_count)
-        .where(
-            or_(
-                similarity > 0.3,
-                # Very short titles ("M", "Up") share too few trigrams to pass the line above.
-                func.lower(Movie.title) == name.lower(),
-                func.lower(Movie.original_title) == name.lower(),
-            )
-        )
+        # `%` is pg_trgm's "similarity >= pg_trgm.similarity_threshold" (default 0.3). Unlike
+        # `similarity(...) > 0.3`, the operator can use the GIN trigram indexes, so this
+        # reads a few rows instead of the whole table (56 ms -> 1-17 ms per row on 10k movies).
+        # Short titles still pass: similarity('Up', 'Up') is 1. Only a title with no letter
+        # or digit ("?") has no trigrams; it falls through to the TMDB search.
+        .where(or_(Movie.title.op("%")(name), Movie.original_title.op("%")(name)))
         .order_by(similarity.desc(), Movie.vote_count.desc())
         .limit(LOCAL_CANDIDATES)
     )
@@ -236,9 +234,12 @@ async def _match_on_tmdb(session: Session, rows: list[UserMovie]) -> None:
             row.movie_id = movie_ids[outcome.tmdb_id]
             row.match_status = "matched"
             row.match_confidence = outcome.confidence
+        elif outcome.status == "matched":
+            # Found, but its details could not be fetched (a TMDB error): leave it pending
+            # like a failed search. "not_found" would stick, since a re-upload keeps it.
+            logger.warning("TMDB details failed for %r (tmdb_id=%s)", row.lb_name, outcome.tmdb_id)
         else:
-            # "matched" but the details could not be fetched counts as not found.
-            row.match_status = "ambiguous" if outcome.status == "ambiguous" else "not_found"
+            row.match_status = outcome.status  # "ambiguous" or "not_found"
     session.commit()
 
     added = [movie_ids[tmdb_id] for tmdb_id in new if tmdb_id in movie_ids]
