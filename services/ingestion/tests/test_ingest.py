@@ -9,7 +9,8 @@ import respx
 from sqlalchemy import func, select
 from tenacity import wait_none
 
-from common.models import Movie
+from common.models import Job, Movie
+from ingestion import ingest
 from ingestion.ingest import discover_ids, fetch_and_store, upsert_movies
 from ingestion.mapper import details_to_row
 from ingestion.tmdb_client import BASE_URL, TmdbClient
@@ -83,3 +84,15 @@ async def test_fetch_and_store_counts_missing_and_failed_movies(db_session) -> N
 
     assert (report.upserted, report.not_found, report.failed) == (150, 1, 1)
     assert db_session.scalar(select(func.count()).select_from(Movie)) == 150
+
+
+@respx.mock
+async def test_ingest_movie_stores_it_and_queues_its_embedding(db_session, monkeypatch) -> None:
+    monkeypatch.setattr(ingest, "tmdb_token", lambda: "t")
+    respx.get(f"{BASE_URL}/movie/157336").respond(json=INTERSTELLAR)
+
+    await ingest.ingest_movie(db_session, 157336)
+
+    movie_id = db_session.scalar(select(Movie.id).where(Movie.tmdb_id == 157336))
+    job = db_session.scalars(select(Job)).one()
+    assert (job.type, job.payload) == ("embed_movies", {"movie_ids": [movie_id]})

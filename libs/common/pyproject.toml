@@ -10,10 +10,14 @@ dependencies = [
     "sqlalchemy>=2.1",
 ]
 
-# Phase 3 adds an optional extra here:
-#   [project.optional-dependencies]
-#   embeddings = ["sentence-transformers", "torch"]   (torch from the CPU-only index)
-# Only ingestion and recommender install it, so the api image stays small.
+# Optional extra (decision 004): only services that compute embeddings install it
+# (`cinematch-common[embeddings]`), so the api image stays small. torch comes from
+# the CPU-only index configured in the root pyproject.toml.
+[project.optional-dependencies]
+embeddings = [
+    "sentence-transformers>=6.3",
+    "torch>=2.15",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14.0"]

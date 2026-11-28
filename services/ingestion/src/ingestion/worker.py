@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from common import jobs
 from common.db import get_sessionmaker
+from ingestion.embed import embed_movies
 from ingestion.ingest import ingest_movie
 
 logger = logging.getLogger("ingestion.worker")
@@ -31,8 +32,13 @@ def _ingest_movie(session: Session, payload: dict[str, Any]) -> None:
     asyncio.run(ingest_movie(session, int(payload["tmdb_id"])))
 
 
+def _embed_movies(session: Session, payload: dict[str, Any]) -> None:
+    # The model loads on the first embed job (a few seconds) and stays in memory.
+    embed_movies(session, [int(movie_id) for movie_id in payload["movie_ids"]])
+
+
 # Job type -> function that runs it. Phase 7 adds match_letterboxd_import.
-HANDLERS: dict[str, Handler] = {"ingest_movie": _ingest_movie}
+HANDLERS: dict[str, Handler] = {"ingest_movie": _ingest_movie, "embed_movies": _embed_movies}
 
 
 def run_once(session: Session, handlers: dict[str, Handler] = HANDLERS) -> bool:
@@ -76,7 +82,8 @@ def run(stop: threading.Event, interval: float = POLL_INTERVAL_SECONDS) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    for name in ("httpx", "httpx2"):  # one INFO line per HTTP request otherwise
+        logging.getLogger(name).setLevel(logging.WARNING)
     stop = threading.Event()
 
     # `docker compose stop` sends SIGTERM. A process running as PID 1 in a container

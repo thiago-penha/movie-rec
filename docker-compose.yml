@@ -96,9 +96,15 @@ services:
     build:
       context: .
       dockerfile: services/ingestion/Dockerfile
+    environment:
+      # Hugging Face downloads the embedding model here. A named volume keeps it across
+      # container restarts and `docker compose run`, so it downloads only once.
+      HF_HOME: /hf-cache
     volumes:
       - ./services/ingestion/src:/app/services/ingestion/src
       - ./libs/common/src:/app/libs/common/src
+      - hf-cache:/hf-cache
 
 volumes:
   pgdata:
+  hf-cache:

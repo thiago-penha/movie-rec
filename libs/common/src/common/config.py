@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # code fails with a clear message when it is missing. SecretStr hides the value
     # in logs and error messages (it prints as '**********').
     tmdb_api_key: SecretStr | None = None
+    # Changing the model means re-embedding every movie (vectors from different models
+    # are not comparable). Rows store model_name, so old and new can coexist meanwhile.
+    embedding_model: str = "intfloat/multilingual-e5-small"
 
 
 @cache

@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "CineMatch ingestion worker: TMDB fetching, embeddings, Letterboxd matching."
 requires-python = ">=3.12"
 dependencies = [
-    "cinematch-common",
+    "cinematch-common[embeddings]",
     "httpx>=0.29",
     "tenacity>=9.2",
 ]

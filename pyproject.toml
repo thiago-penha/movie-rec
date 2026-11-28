@@ -4,6 +4,17 @@
 [tool.uv.workspace]
 members = ["libs/common", "services/*", "db"]
 
+# torch from PyTorch's CPU-only index. The default PyPI build for Linux pulls the CUDA
+# toolkit (several GB) that a CPU-only server cannot use. `explicit = true`: only
+# packages listed in [tool.uv.sources] come from this index, everything else from PyPI.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
 [dependency-groups]
 dev = [
     "httpx2",        # HTTP client behind FastAPI's TestClient (Starlette deprecated plain httpx)
