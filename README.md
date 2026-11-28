@@ -87,6 +87,17 @@ docker compose run --rm ingestion python -m ingestion.cli neighbors "Interstella
 
 The model (`intfloat/multilingual-e5-small`, ~120 MB) downloads once into the `hf-cache` Docker volume. Movies added on demand (`ingest_movie` job) are embedded automatically by the worker. Observations so far: [docs/learning/embeddings.md](docs/learning/embeddings.md).
 
+### Similar movies
+
+`POST /rec/similar` takes 1–5 movie ids (`movies.id`) and returns the nearest movies. With several seeds, `strategy` is `rrf` (default: each seed's neighbourhood keeps its best movies) or `centroid` (search near the average vector). Optional `filters`: `max_runtime_min`, `min_year`, `max_year`, `include_genres`, `exclude_genres`. Interactive docs: http://localhost:8001/rec/docs.
+
+```powershell
+curl.exe -s -X POST http://127.0.0.1:8001/rec/similar -H "content-type: application/json" `
+  -d '{\"movie_ids\": [186], \"k\": 10, \"filters\": {\"max_runtime_min\": 120}}'
+```
+
+Ranking is by cosine similarity only: a popularity bonus was measured to outweigh similarity even with small weights, so it waits for the Phase 9 evaluation (see [docs/learning/similar-to-x.md](docs/learning/similar-to-x.md)). Typical latency on a laptop: p95 13 ms for one seed, 22 ms for two seeds with a filter.
+
 ### Database migrations
 
 `make up` applies migrations automatically (the one-shot `migrate` service runs `alembic upgrade head` before the other services start). After changing `libs/common/src/common/models.py`:
