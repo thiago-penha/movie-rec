@@ -16,6 +16,7 @@ help:
 	@echo "fmt      auto-format Python code"
 	@echo "migrate  apply database migrations (also runs on every make up)"
 	@echo "migration id=0002 m=\"add reviews\"  generate a migration from model changes"
+	@echo "seed     fetch the TMDB catalog (make seed limit=200 for a quick sample)"
 
 install:
 	uv sync --all-packages
@@ -64,5 +65,6 @@ migration:
 	uv run ruff format db
 	uv run ruff check --fix db
 
+# $(or ...): `make seed` fetches the full catalog, `make seed limit=200` a quick sample.
 seed:
-	@echo "Not implemented yet (Phase 2)."
+	docker compose run --rm ingestion python -m ingestion.cli seed --limit $(or $(limit),10000)
