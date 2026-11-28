@@ -7,6 +7,7 @@ import asyncio
 import logging
 import signal
 import threading
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -14,8 +15,10 @@ from sqlalchemy.orm import Session
 
 from common import jobs
 from common.db import get_sessionmaker
+from common.models import LetterboxdImport
 from ingestion.embed import embed_movies
 from ingestion.ingest import ingest_movie
+from ingestion.letterboxd import match_import
 
 logger = logging.getLogger("ingestion.worker")
 
@@ -37,8 +40,28 @@ def _embed_movies(session: Session, payload: dict[str, Any]) -> None:
     embed_movies(session, [int(movie_id) for movie_id in payload["movie_ids"]])
 
 
-# Job type -> function that runs it. Phase 7 adds match_letterboxd_import.
-HANDLERS: dict[str, Handler] = {"ingest_movie": _ingest_movie, "embed_movies": _embed_movies}
+def _match_letterboxd_import(session: Session, payload: dict[str, Any]) -> None:
+    import_id = uuid.UUID(payload["import_id"])
+    try:
+        asyncio.run(match_import(session, import_id))
+    except Exception as error:
+        # Show the failure on the import (the UI polls it) instead of "matching"
+        # forever, then re-raise so the queue retries the job with backoff.
+        session.rollback()
+        letterboxd_import = session.get(LetterboxdImport, import_id)
+        if letterboxd_import is not None:
+            letterboxd_import.status = "failed"
+            letterboxd_import.error = "Matching failed; it will be retried automatically."
+            session.commit()
+        raise error
+
+
+# Job type -> function that runs it.
+HANDLERS: dict[str, Handler] = {
+    "ingest_movie": _ingest_movie,
+    "embed_movies": _embed_movies,
+    "match_letterboxd_import": _match_letterboxd_import,
+}
 
 
 def run_once(session: Session, handlers: dict[str, Handler] = HANDLERS) -> bool:
