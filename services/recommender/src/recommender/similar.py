@@ -61,6 +61,8 @@ def similar(
     k: int,
     strategy: str,
     filters: Filters,
+    # Movies never to return besides the seeds (the user's watched movies).
+    exclude_ids: Sequence[int] = (),
     # Popularity prior: score = similarity + weight * log(1 + votes). The API keeps it
     # at 0 (decision 020): even 0.02 outweighs similarity. Phase 9 sweeps it here.
     prior_weight: float = 0.0,
@@ -70,9 +72,11 @@ def similar(
     if missing := set(seeds) - vectors.keys():
         raise SeedNotFoundError(missing)
 
+    excluded = [*seeds, *exclude_ids]
+
     def search(vector: np.ndarray) -> list[Result]:
         found = repository.search(
-            session, vector, exclude_ids=seeds, filters=filters, limit=CANDIDATES
+            session, vector, exclude_ids=excluded, filters=filters, limit=CANDIDATES
         )
         return with_prior(found, prior_weight)
 

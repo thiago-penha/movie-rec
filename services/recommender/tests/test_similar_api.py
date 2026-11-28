@@ -11,9 +11,10 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from common.config import get_settings
-from common.models import Movie, MovieEmbedding
+from common.models import LetterboxdImport, Movie, MovieEmbedding, User, UserMovie
 from recommender.main import app
 
 FIXTURE = Path(__file__).parent / "fixtures" / "catalog_30.json"
@@ -124,3 +125,77 @@ def test_request_limits_are_validated(migrated_db) -> None:
     assert client.post("/rec/similar", json={"movie_ids": []}).status_code == 422
     assert client.post("/rec/similar", json={"movie_ids": [1, 2, 3, 4, 5, 6]}).status_code == 422
     assert client.post("/rec/similar", json={"movie_ids": [1], "k": 51}).status_code == 422
+
+
+# --- Logged-in users (Phase 6) ---------------------------------------------------
+
+
+def logged_in_user(db_session) -> tuple[str, User]:
+    """Register through the real api service: its token must work here too."""
+    from api.auth import limiter
+    from api.main import app as api_app
+
+    limiter.reset()
+    response = TestClient(api_app).post(
+        "/api/auth/register",
+        json={"email": "ana@example.com", "password": "correct horse", "display_name": "Ana"},
+    )
+    assert response.status_code == 201, response.text
+    user = db_session.scalar(select(User))
+    return response.json()["access_token"], user
+
+
+def add_history(db_session, user: User, movie_id: int, *, watched: bool) -> None:
+    letterboxd_import = db_session.scalar(select(LetterboxdImport)) or LetterboxdImport(
+        user_id=user.id, filename="export.zip"
+    )
+    db_session.add(letterboxd_import)
+    db_session.flush()
+    db_session.add(
+        UserMovie(
+            user_id=user.id,
+            import_id=letterboxd_import.id,
+            lb_name=f"movie {movie_id}",
+            lb_uri=f"https://boxd.it/{movie_id}",
+            watched=watched,
+            in_watchlist=not watched,
+            movie_id=movie_id,
+        )
+    )
+    db_session.commit()
+
+
+def test_a_token_from_the_api_excludes_the_users_watched_movies(ids, db_session) -> None:
+    token, user = logged_in_user(db_session)
+    add_history(db_session, user, ids["2001: A Space Odyssey"], watched=True)
+    add_history(db_session, user, ids["WALL·E"], watched=False)  # watchlist only
+    body = {"movie_ids": [ids["Interstellar"]], "k": 10}
+
+    anonymous = titles(post_similar(**body))
+    response = client.post("/rec/similar", json=body, headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 200
+    logged_in = titles(response.json()["results"])
+    assert "2001: A Space Odyssey" in anonymous
+    assert "2001: A Space Odyssey" not in logged_in
+    assert "WALL·E" in logged_in  # on the watchlist, not watched: still recommended
+    assert len(logged_in) == 10
+
+
+def test_bad_tokens_are_a_401_not_a_silent_anonymous_request(ids, db_session, monkeypatch) -> None:
+    from datetime import timedelta
+
+    from common import auth as common_auth
+
+    token, _ = logged_in_user(db_session)
+    body = {"movie_ids": [ids["Interstellar"]]}
+
+    tampered = client.post("/rec/similar", json=body, headers={"Authorization": f"Bearer {token}x"})
+    monkeypatch.setattr(common_auth, "ACCESS_TOKEN_LIFETIME", timedelta(seconds=-1))
+    expired_token, _ = common_auth.create_access_token(db_session.scalar(select(User.id)))
+    expired = client.post(
+        "/rec/similar", json=body, headers={"Authorization": f"Bearer {expired_token}"}
+    )
+
+    assert (tampered.status_code, tampered.json()["code"]) == (401, "invalid_token")
+    assert (expired.status_code, expired.json()["code"]) == (401, "token_expired")

@@ -1,5 +1,6 @@
 """Vector search over the stored movie embeddings (spec §6.2)."""
 
+import uuid
 from collections.abc import Sequence
 
 import numpy as np
@@ -7,8 +8,22 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from common.config import get_settings
-from common.models import Movie, MovieEmbedding
+from common.models import Movie, MovieEmbedding, UserMovie
 from recommender.schemas import Filters
+
+
+def watched_movie_ids(session: Session, user_id: uuid.UUID) -> list[int]:
+    """Movies the user has seen: never recommended back (decision 006). Watchlist-only
+    rows (watched = false) are not excluded."""
+    return list(
+        session.scalars(
+            select(UserMovie.movie_id).where(
+                UserMovie.user_id == user_id,
+                UserMovie.watched,
+                UserMovie.movie_id.is_not(None),
+            )
+        )
+    )
 
 
 def seed_vectors(session: Session, movie_ids: Sequence[int]) -> dict[int, np.ndarray]:
