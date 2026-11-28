@@ -1,13 +1,14 @@
 import logging
 import time
-from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from common.db import get_sessionmaker, ping
+# get_session closes the session after the request, which rolls back the read-only
+# transaction and with it the SET LOCAL settings of the vector search.
+from common.db import get_session, ping
 from recommender.schemas import MovieOut, SimilarItem, SimilarRequest, SimilarResponse
 from recommender.similar import SeedNotFoundError, similar
 
@@ -24,13 +25,6 @@ app = FastAPI(
 )
 
 router = APIRouter(prefix="/rec")
-
-
-def get_session() -> Iterator[Session]:
-    # One session per request. Read-only: closing it rolls back, which also ends the
-    # SET LOCAL settings of the vector search.
-    with get_sessionmaker()() as session:
-        yield session
 
 
 @router.get("/health")
@@ -68,7 +62,12 @@ def similar_movies(request: SimilarRequest, session: Annotated[Session, Depends(
     )
     return SimilarResponse(
         results=[
-            SimilarItem(movie=MovieOut.from_movie(movie), score=score) for movie, score in results
+            SimilarItem(
+                movie=MovieOut.from_movie(result.movie),
+                score=result.score,
+                similarity=result.similarity,
+            )
+            for result in results
         ]
     )
 

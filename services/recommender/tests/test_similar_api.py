@@ -70,8 +70,12 @@ def test_one_seed_returns_k_movies_sorted_without_the_seed(ids) -> None:
 def test_rrf_mixes_both_seed_neighbourhoods_and_centroid_differs(ids) -> None:
     seeds = [ids["Toy Story"], ids["Alien"]]
 
-    rrf_titles = titles(post_similar(movie_ids=seeds, k=6, strategy="rrf"))
+    rrf_results = post_similar(movie_ids=seeds, k=6, strategy="rrf")
+    rrf_titles = titles(rrf_results)
     centroid_titles = titles(post_similar(movie_ids=seeds, k=6, strategy="centroid"))
+
+    # rrf scores are tiny rank sums; similarity stays a real cosine for the UI.
+    assert all(item["score"] < 0.05 < 0.5 < item["similarity"] for item in rrf_results)
 
     assert {"Toy Story 2", "Toy Story 3"} & set(rrf_titles)
     assert {"Aliens", "Alien: Covenant", "Prometheus"} & set(rrf_titles)
