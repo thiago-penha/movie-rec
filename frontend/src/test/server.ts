@@ -72,6 +72,8 @@ export const handlers = [
     }
     return token({ id: "u-2", email, display_name });
   }),
+  // A logged-in user without imported history.
+  http.get("*/api/me/movies", () => HttpResponse.json([])),
   http.post("*/rec/similar", async ({ request }) => {
     const { movie_ids } = (await request.json()) as { movie_ids: number[] };
     const results: SimilarItem[] = movie_ids

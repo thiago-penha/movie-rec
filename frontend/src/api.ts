@@ -57,7 +57,8 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
     }
     throw new HttpError(response.status, body.code, body.detail ?? `HTTP ${response.status}`);
   }
-  return response.json();
+  // 204 No Content has no body to parse.
+  return response.status === 204 ? (undefined as T) : response.json();
 }
 
 type TokenResponse = { access_token: string; expires_in: number; user: User };
@@ -100,4 +101,50 @@ export async function findSimilar(movieIds: number[], filters: Filters): Promise
     body: JSON.stringify({ movie_ids: movieIds, k: 20, filters }),
   });
   return body.results;
+}
+
+// --- Letterboxd import (Phase 7) ---
+
+export type ImportStatus = {
+  id: string;
+  status: "pending" | "matching" | "done" | "failed";
+  total_entries: number;
+  matched_entries: number;
+  error: string | null;
+  unmatched: { name: string; year: number | null; status: string }[];
+};
+
+export type HistoryEntry = {
+  name: string;
+  year: number | null;
+  rating: number | null;
+  liked: boolean;
+  watched: boolean;
+  in_watchlist: boolean;
+  watched_date: string | null;
+  match_status: string;
+  movie: { id: number; title: string; year: number | null; poster_url: string | null } | null;
+};
+
+export async function uploadExport(file: File): Promise<string> {
+  const form = new FormData();
+  form.append("file", file);
+  // No content-type header: the browser sets multipart/form-data with its boundary.
+  const body = await request<{ import_id: string }>("/api/letterboxd/imports", {
+    method: "POST",
+    body: form,
+  });
+  return body.import_id;
+}
+
+export function getImport(id: string): Promise<ImportStatus> {
+  return request(`/api/letterboxd/imports/${id}`);
+}
+
+export function getMyMovies(): Promise<HistoryEntry[]> {
+  return request("/api/me/movies");
+}
+
+export function deleteMyMovies(): Promise<void> {
+  return request("/api/me/movies", { method: "DELETE" });
 }
