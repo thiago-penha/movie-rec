@@ -102,6 +102,10 @@ Ranking is by cosine similarity only: a popularity bonus was measured to outweig
 
 Register at http://localhost:5173/register (or `POST /api/auth/register`); the API returns a JWT that both services accept (`Authorization: Bearer <token>`). Logged in, "similar to" never returns a movie you have already watched (once your Letterboxd history is imported, Phase 7). Set a real `JWT_SECRET` in `.env` first: the services refuse the example value (see `.env.example` for a one-line generator).
 
+### Importing your Letterboxd history
+
+On Letterboxd: Settings → Data → Export your data. Then, logged in, open http://localhost:5173/import and drop the `.zip`. The API stores one row per film (watched, ratings, likes, watchlist, latest diary date and review) and queues a matching job; the ingestion worker matches each film to the catalog (or finds it on TMDB and adds it) while the page shows the progress. Uploading the ZIP again syncs the history; nothing is duplicated, and the file itself is not kept. "Delete imported history" removes it all.
+
 ### Database migrations
 
 `make up` applies migrations automatically (the one-shot `migrate` service runs `alembic upgrade head` before the other services start). After changing `libs/common/src/common/models.py`:

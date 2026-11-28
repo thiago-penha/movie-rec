@@ -1,7 +1,7 @@
 from fastapi import APIRouter, FastAPI, Request, Response
 from slowapi.errors import RateLimitExceeded
 
-from api import auth, movies
+from api import auth, letterboxd, movies
 from common.db import ping
 from common.errors import ApiError, add_error_handler, error_response
 
@@ -41,4 +41,5 @@ def health(response: Response) -> dict[str, str]:
 
 router.include_router(movies.router)
 router.include_router(auth.router)
+router.include_router(letterboxd.router)
 app.include_router(router)

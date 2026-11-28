@@ -4,6 +4,7 @@ import { ServiceStatus } from "./components/ServiceStatus.tsx";
 import { SimilarFinder } from "./components/SimilarFinder.tsx";
 import { AccountPage, RequireAuth } from "./pages/AccountPage.tsx";
 import { LoginPage, RegisterPage } from "./pages/AuthPages.tsx";
+import { ImportPage } from "./pages/ImportPage.tsx";
 import { useSession } from "./session.ts";
 
 function Header() {
@@ -16,14 +17,22 @@ function Header() {
         </h1>
         <p className="mt-1 text-ink-2">Find films like the ones you love.</p>
       </div>
-      <nav aria-label="Account" className="pt-1.5">
+      <nav aria-label="Account" className="flex gap-2 pt-1.5">
         {session ? (
-          <Link
-            to="/account"
-            className="flex h-10 items-center rounded-full border border-line px-4 text-sm font-semibold hover:bg-card"
-          >
-            {session.user.display_name}
-          </Link>
+          <>
+            <Link
+              to="/import"
+              className="flex h-10 items-center rounded-full px-4 text-sm font-semibold hover:bg-card"
+            >
+              Import
+            </Link>
+            <Link
+              to="/account"
+              className="flex h-10 items-center rounded-full border border-line px-4 text-sm font-semibold hover:bg-card"
+            >
+              {session.user.display_name}
+            </Link>
+          </>
         ) : (
           <Link
             to="/login"
@@ -46,6 +55,14 @@ export default function App() {
           <Route path="/" element={<SimilarFinder />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route
+            path="/import"
+            element={
+              <RequireAuth>
+                <ImportPage />
+              </RequireAuth>
+            }
+          />
           <Route
             path="/account"
             element={

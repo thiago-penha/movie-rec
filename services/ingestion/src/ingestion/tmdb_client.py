@@ -96,6 +96,13 @@ class TmdbClient:
             },
         )
 
+    async def search_movie(self, query: str, year: int | None = None) -> list[dict[str, Any]]:
+        """Movies whose title matches `query`, most relevant first (first page only)."""
+        params: dict[str, Any] = {"query": query, "include_adult": "false"}
+        if year is not None:
+            params["year"] = year  # any release of that year, not only the first one
+        return (await self._get("/search/movie", params=params))["results"]
+
     async def movie_details(self, tmdb_id: int) -> dict[str, Any] | None:
         """Details with keywords and credits in one request. None if TMDB has no such id."""
         try:

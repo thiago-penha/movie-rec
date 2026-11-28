@@ -236,3 +236,6 @@ frontend/dist/
 /PROJECT_SPEC.md
 /CLAUDE.md
 /docs/decisions.md
+
+# Personal data used for manual testing (e.g. a real Letterboxd export). Never committed.
+/private/
