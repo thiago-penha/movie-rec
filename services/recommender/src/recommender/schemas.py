@@ -56,10 +56,23 @@ class SimilarItem(BaseModel):
         "rrf: fused rank score, only meaningful for ordering."
     )
     similarity: float = Field(
-        description="Cosine similarity to the closest seed (or to the centroid): what the "
-        "UI shows. E5 similarities sit in a narrow band (~0.8-0.95)."
+        description="Cosine similarity to the closest seed (or to the centroid, or to the "
+        "user's taste vector): what the UI shows. E5 similarities sit in a narrow band "
+        "(~0.8-0.95)."
     )
 
 
 class SimilarResponse(BaseModel):
     results: list[SimilarItem]
+
+
+class BecauseYouLiked(BaseModel):
+    movie: MovieOut = Field(description="One of the user's favourites.")
+    results: list[SimilarItem]
+
+
+class RecommendationsResponse(BaseModel):
+    results: list[SimilarItem] = Field(
+        description="Near the taste vector: the user's whole history, weighted by rating."
+    )
+    because_you_liked: list[BecauseYouLiked]

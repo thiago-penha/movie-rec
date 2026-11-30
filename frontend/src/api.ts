@@ -109,6 +109,15 @@ export async function findSimilar(movieIds: number[], filters: Filters): Promise
   return body.results;
 }
 
+// --- Recommendations from history (Phase 8) ---
+
+export type BecauseYouLiked = { movie: Movie; results: SimilarItem[] };
+export type Recommendations = { results: SimilarItem[]; because_you_liked: BecauseYouLiked[] };
+
+export function getRecommendations(): Promise<Recommendations> {
+  return request("/rec/me/recommendations?k=20");
+}
+
 // --- Letterboxd import (Phase 7) ---
 
 export type ImportStatus = {

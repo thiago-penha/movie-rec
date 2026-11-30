@@ -4,7 +4,7 @@ Movie recommendations from what you already love. Pick a few films, or upload yo
 
 Built as a portfolio and learning project: a small service-based monorepo with PostgreSQL + pgvector, embeddings, RAG and a LangGraph agent.
 
-> Status: Phase 7 (Letterboxd import). Features arrive phase by phase.
+> Status: Phase 8 (recommendations from history, MVP complete). Features arrive phase by phase.
 
 ## Architecture
 
@@ -105,6 +105,10 @@ Register at http://localhost:5173/register (or `POST /api/auth/register`); the A
 ### Importing your Letterboxd history
 
 On Letterboxd: Settings → Data → Export your data. Then, logged in, open http://localhost:5173/import and drop the `.zip`. The API stores one row per film (watched, ratings, likes, watchlist, latest diary date and review) and queues a matching job; the ingestion worker matches each film to the catalog (or finds it on TMDB and adds it) while the page shows the progress. Uploading the ZIP again syncs the history; nothing is duplicated, and the file itself is not kept. "Delete imported history" removes it all.
+
+### Recommendations from your history
+
+Once the import is done, open http://localhost:5173/for-you (or `GET /rec/me/recommendations?k=20` with your token). The main list searches near your **taste vector**: every watched film's vector weighted by your rating (3★ and up pull towards it, 2.5★ and below push away, a like adds weight), with the catalog's average vector subtracted first so the list is about your taste, not about the middle of the catalog. Below it, "Because you liked X" rows for your top-rated films. Watched films never appear. How and why: [docs/learning/history-recs.md](docs/learning/history-recs.md).
 
 ### Database migrations
 

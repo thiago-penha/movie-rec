@@ -80,7 +80,7 @@ describe("importing from Letterboxd", () => {
     );
     // A confirmation with the next step, so the finished page does not look stuck.
     expect(screen.getByText("Your history is ready")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Find similar films →" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "See films for you →" })).toHaveAttribute("href", "/for-you");
     expect(screen.getByText("1 films not found in our catalog")).toBeInTheDocument();
     expect(screen.getByText(/several possible matches/)).toBeInTheDocument();
   });

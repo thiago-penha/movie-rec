@@ -2,17 +2,25 @@ import logging
 import time
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, Response
+from fastapi import APIRouter, Depends, FastAPI, Query, Response
 from sqlalchemy.orm import Session
 
 # get_session closes the session after the request, which rolls back the read-only
 # transaction and with it the SET LOCAL settings of the vector search.
-from common.auth import OptionalUser
+from common.auth import CurrentUser, OptionalUser
 from common.db import get_session, ping
 from common.errors import ApiError, add_error_handler
 from recommender import repository
-from recommender.schemas import MovieOut, SimilarItem, SimilarRequest, SimilarResponse
-from recommender.similar import SeedNotFoundError, similar
+from recommender.history import for_user
+from recommender.schemas import (
+    BecauseYouLiked,
+    MovieOut,
+    RecommendationsResponse,
+    SimilarItem,
+    SimilarRequest,
+    SimilarResponse,
+)
+from recommender.similar import Result, SeedNotFoundError, similar
 
 # uvicorn only configures its own loggers; this makes ours print too.
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -69,16 +77,41 @@ def similar_movies(
         len(results),
         (time.perf_counter() - start) * 1000,
     )
-    return SimilarResponse(
-        results=[
-            SimilarItem(
-                movie=MovieOut.from_movie(result.movie),
-                score=result.score,
-                similarity=result.similarity,
-            )
-            for result in results
-        ]
+    return SimilarResponse(results=_items(results))
+
+
+@router.get("/me/recommendations", response_model=RecommendationsResponse, responses={401: {}})
+def my_recommendations(
+    session: Annotated[Session, Depends(get_session)],
+    user: CurrentUser,
+    k: Annotated[int, Query(ge=1, le=50)] = 20,
+):
+    start = time.perf_counter()
+    for_you = for_user(session, user.id, k)
+    log.info(
+        "recommendations results=%d rows=%d took=%.1fms",
+        len(for_you.results),
+        len(for_you.rows),
+        (time.perf_counter() - start) * 1000,
     )
+    return RecommendationsResponse(
+        results=_items(for_you.results),
+        because_you_liked=[
+            BecauseYouLiked(movie=MovieOut.from_movie(row.seed), results=_items(row.results))
+            for row in for_you.rows
+        ],
+    )
+
+
+def _items(results: list[Result]) -> list[SimilarItem]:
+    return [
+        SimilarItem(
+            movie=MovieOut.from_movie(result.movie),
+            score=result.score,
+            similarity=result.similarity,
+        )
+        for result in results
+    ]
 
 
 app.include_router(router)

@@ -4,11 +4,12 @@ import uuid
 from collections.abc import Sequence
 
 import numpy as np
-from sqlalchemy import select, text
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import Row, func, select, text
 from sqlalchemy.orm import Session
 
 from common.config import get_settings
-from common.models import Movie, MovieEmbedding, UserMovie
+from common.models import EMBEDDING_DIM, Movie, MovieEmbedding, UserMovie
 from recommender.schemas import Filters
 
 
@@ -24,6 +25,47 @@ def watched_movie_ids(session: Session, user_id: uuid.UUID) -> list[int]:
             )
         )
     )
+
+
+def watched_history(session: Session, user_id: uuid.UUID) -> list[Row]:
+    """The user's watched, matched movies that have a vector, with what the taste vector
+    needs: (movie_id, rating, liked, watched_date, embedding)."""
+    return list(
+        session.execute(
+            select(
+                UserMovie.movie_id,
+                UserMovie.rating,
+                UserMovie.liked,
+                UserMovie.watched_date,
+                MovieEmbedding.embedding,
+            )
+            .join(MovieEmbedding, MovieEmbedding.movie_id == UserMovie.movie_id)
+            .where(
+                UserMovie.user_id == user_id,
+                UserMovie.watched,
+                MovieEmbedding.model_name == get_settings().embedding_model,
+            )
+        )
+    )
+
+
+def catalog_mean(session: Session) -> list[float] | None:
+    """The average of every stored vector: the direction all E5 vectors share.
+
+    pgvector's avg() runs in the database (~30 ms for 10k vectors), so the catalog never
+    travels to Python. type_: without it the result comes back as text, not an array.
+    """
+    return session.scalar(
+        select(func.avg(MovieEmbedding.embedding, type_=Vector(EMBEDDING_DIM))).where(
+            MovieEmbedding.model_name == get_settings().embedding_model
+        )
+    )
+
+
+def movies_by_id(session: Session, movie_ids: Sequence[int]) -> dict[int, Movie]:
+    return {
+        movie.id: movie for movie in session.scalars(select(Movie).where(Movie.id.in_(movie_ids)))
+    }
 
 
 def seed_vectors(session: Session, movie_ids: Sequence[int]) -> dict[int, np.ndarray]:
