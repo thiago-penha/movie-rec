@@ -96,13 +96,14 @@ function Progress({ status }: { status: ImportStatus }) {
             Your history is ready
           </p>
           <p className="text-ink-2">
-            Films you have watched no longer show up when you look for similar films.
+            Your recommendations now come from what you have watched and rated, and films you have
+            seen no longer show up when you look for similar films.
           </p>
           <Link
-            to="/"
+            to="/for-you"
             className="flex h-11 items-center rounded-full bg-accent px-5 font-semibold text-on-accent shadow-sm hover:brightness-110"
           >
-            Find similar films →
+            See films for you →
           </Link>
         </div>
       )}

@@ -1,6 +1,6 @@
 import type { SimilarItem } from "../api.ts";
 
-const GRID = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-4 gap-y-8 sm:gap-x-5";
+export const GRID = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-4 gap-y-8 sm:gap-x-5";
 
 function formatRuntime(minutes: number): string {
   const hours = Math.floor(minutes / 60);
@@ -9,7 +9,7 @@ function formatRuntime(minutes: number): string {
   return rest ? `${hours}h ${rest}m` : `${hours}h`;
 }
 
-function ResultCard({ item }: { item: SimilarItem }) {
+export function ResultCard({ item, showSimilarity = true }: { item: SimilarItem; showSimilarity?: boolean }) {
   const { movie } = item;
   // Cosine similarity, shown as is. Embedding models squeeze it into a narrow band
   // (~80-95%), so the order matters more than the number itself.
@@ -41,21 +41,23 @@ function ResultCard({ item }: { item: SimilarItem }) {
         </p>
         <p className="truncate text-xs text-ink-2">{movie.genres.slice(0, 3).join(", ")}</p>
       </div>
-      <div className="flex items-center gap-2" title="Cosine similarity to the closest film you picked">
-        <div className="h-1 flex-1 rounded-full bg-track">
-          <div className="h-1 rounded-full bg-accent" style={{ width: `${percent}%` }} />
+      {showSimilarity && (
+        <div className="flex items-center gap-2" title="Cosine similarity to the closest film you picked">
+          <div className="h-1 flex-1 rounded-full bg-track">
+            <div className="h-1 rounded-full bg-accent" style={{ width: `${percent}%` }} />
+          </div>
+          <span className="text-xs text-ink-2 tabular-nums">{percent}% similar</span>
         </div>
-        <span className="text-xs text-ink-2 tabular-nums">{percent}% similar</span>
-      </div>
+      )}
     </li>
   );
 }
 
-function Skeleton() {
+export function Skeleton({ label = "Finding similar movies…" }: { label?: string }) {
   // Shapes of the coming grid instead of a spinner: the page keeps its layout.
   return (
     <div role="status">
-      <span className="sr-only">Finding similar movies…</span>
+      <span className="sr-only">{label}</span>
       <ul aria-hidden="true" className={GRID}>
         {Array.from({ length: 10 }, (_, i) => (
           <li key={i} className="flex flex-col gap-2.5">
