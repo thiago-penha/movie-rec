@@ -4,7 +4,7 @@ Movie recommendations from what you already love. Pick a few films, or upload yo
 
 Built as a portfolio and learning project: a small service-based monorepo with PostgreSQL + pgvector, embeddings, RAG and a LangGraph agent.
 
-> Status: Phase 8 (recommendations from history, MVP complete). Features arrive phase by phase.
+> Status: Phase 9 (retrieval evaluation). Features arrive phase by phase.
 
 ## Architecture
 
@@ -96,7 +96,7 @@ curl.exe -s -X POST http://127.0.0.1:8001/rec/similar -H "content-type: applicat
   -d '{\"movie_ids\": [186], \"k\": 10, \"filters\": {\"max_runtime_min\": 120}}'
 ```
 
-Ranking is by cosine similarity only: a popularity bonus was measured to outweigh similarity even with small weights, so it waits for the Phase 9 evaluation (see [docs/learning/similar-to-x.md](docs/learning/similar-to-x.md)). Typical latency on a laptop: p95 13 ms for one seed, 22 ms for two seeds with a filter.
+Ranking is by cosine similarity only: in the Phase 9 evaluation a popularity bonus made franchise neighbours worse here (see [docs/learning/similar-to-x.md](docs/learning/similar-to-x.md) and the evaluation below). Typical latency on a laptop: p95 13 ms for one seed, 22 ms for two seeds with a filter.
 
 ### Accounts
 
@@ -108,7 +108,23 @@ On Letterboxd: Settings → Data → Export your data. Then, logged in, open htt
 
 ### Recommendations from your history
 
-Once the import is done, open http://localhost:5173/for-you (or `GET /rec/me/recommendations?k=20` with your token). The main list searches near your **taste vector**: every watched film's vector weighted by your rating (3★ and up pull towards it, 2.5★ and below push away, a like adds weight), with the catalog's average vector subtracted first so the list is about your taste, not about the middle of the catalog. Below it, "Because you liked X" rows for your top-rated films. Watched films never appear. How and why: [docs/learning/history-recs.md](docs/learning/history-recs.md).
+Once the import is done, open http://localhost:5173/for-you (or `GET /rec/me/recommendations?k=20` with your token). The main list searches near your **taste vector**: every watched film's vector weighted by your rating (3★ and up pull towards it, 2.5★ and below push away, a like adds weight), with the catalog's average vector subtracted first so the list is about your taste, not about the middle of the catalog. A small popularity bonus (0.005 · log(1 + votes)) breaks near-ties in favour of better-known films, the setting the evaluation picked. Below it, "Because you liked X" rows for your top-rated films. Watched films never appear. How and why: [docs/learning/history-recs.md](docs/learning/history-recs.md).
+
+### Evaluation
+
+`make eval` checks whether the recommendations find films people love: it hides 20% of the films someone rated 4★+ and looks for them in the top 10 (Hit@10) and how high the first one ranks (MRR). Test users: an imported Letterboxd history and 100 public TMDB lists; "similar to X" is checked on 387 TMDB franchises. Full tables, with 5 embedding models and 4 document templates: [docs/eval-results.md](docs/eval-results.md); how to read them: [docs/learning/evaluation.md](docs/learning/evaluation.md).
+
+| For You main list, Hit@10 | TMDB lists | Real history |
+|---|---|---|
+| Most popular films not watched (baseline) | 10% | 90% |
+| Taste vector as first specified (plain weighted sum) | 16% | 0% |
+| Taste vector, catalog mean subtracted | 34% | 60% |
+| ... + popularity bonus 0.005 (shipped) | 34% | 80% |
+
+- Subtracting the catalog mean is what makes the taste vector work: the plain sum points at generic "hub" films.
+- The one real history loves well-known classics, so popularity is hard to beat there; the small popularity bonus closes most of the gap without changing the lists' results.
+- `multilingual-e5-small` with the v3 document (overview, genres, keywords, directors) stays: `bge-small-en-v1.5` ties, `multilingual-e5-base` is 3.5× slower to embed and not better, and removing director names did not help.
+- Franchises are easy (91% of sequels in the top 10): sequels describe the same characters.
 
 ### Database migrations
 
