@@ -239,3 +239,6 @@ frontend/dist/
 
 # Personal data used for manual testing (e.g. a real Letterboxd export). Never committed.
 /private/
+
+# Catalog vectors cached by `make eval` (one file per model and template, rebuilt on demand)
+/.eval-cache/

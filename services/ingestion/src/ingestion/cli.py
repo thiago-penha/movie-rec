@@ -3,16 +3,19 @@
 docker compose run --rm ingestion python -m ingestion.cli seed --limit 10000
 docker compose run --rm ingestion python -m ingestion.cli embed --all
 docker compose run --rm ingestion python -m ingestion.cli neighbors "Interstellar" --k 10
+docker compose run --rm -T ingestion python -m ingestion.cli eval-data > tmdb.json  # eval-data
 """
 
 import argparse
 import asyncio
 import logging
+import sys
 import time
 
 from sqlalchemy.orm import Session
 
 from common.db import get_sessionmaker
+from ingestion import eval_data
 from ingestion.embed import embed_movies
 from ingestion.ingest import MissingTokenError, seed
 from ingestion.neighbors import find_movie, nearest
@@ -50,6 +53,15 @@ def _neighbors(session: Session, args: argparse.Namespace) -> None:
         print(f"  {neighbor.similarity:.3f}  {neighbor.title} ({neighbor.year})")
 
 
+def _eval_data(session: Session, args: argparse.Namespace) -> None:
+    try:
+        data = asyncio.run(eval_data.build(session))
+    except MissingTokenError as error:
+        raise SystemExit(str(error)) from None
+    # stdout carries only the JSON (logs go to stderr), so it can be redirected to a file.
+    sys.stdout.write(eval_data.to_json(data))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="ingestion.cli")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -67,6 +79,11 @@ def main(argv: list[str] | None = None) -> None:
     neighbors_parser.add_argument("title")
     neighbors_parser.add_argument("--k", type=int, default=10, help="how many")
     neighbors_parser.set_defaults(run=_neighbors)
+
+    eval_parser = commands.add_parser(
+        "eval-data", help="print the Phase 9 evaluation data (TMDB lists and collections)"
+    )
+    eval_parser.set_defaults(run=_eval_data)
 
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
