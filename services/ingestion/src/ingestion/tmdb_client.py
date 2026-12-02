@@ -103,13 +103,57 @@ class TmdbClient:
             params["year"] = year  # any release of that year, not only the first one
         return (await self._get("/search/movie", params=params))["results"]
 
-    async def movie_details(self, tmdb_id: int) -> dict[str, Any] | None:
-        """Details with keywords and credits in one request. None if TMDB has no such id."""
+    async def _get_or_none(
+        self, path: str, params: dict[str, Any] | None = None
+    ) -> dict[str, Any] | None:
+        """Like _get, but None for a 404 (unknown movie, deleted or private list)."""
         try:
-            return await self._get(
-                f"/movie/{tmdb_id}", params={"append_to_response": "keywords,credits"}
-            )
+            return await self._get(path, params=params)
         except httpx.HTTPStatusError as error:
             if error.response.status_code == 404:
                 return None
             raise
+
+    async def movie_details(self, tmdb_id: int) -> dict[str, Any] | None:
+        """Details with keywords and credits in one request. None if TMDB has no such id."""
+        return await self._get_or_none(
+            f"/movie/{tmdb_id}", params={"append_to_response": "keywords,credits"}
+        )
+
+    # --- Evaluation data (Phase 9) ---
+
+    async def movie_lists(self, tmdb_id: int) -> list[dict[str, Any]]:
+        """First page (20) of the public user lists that contain this movie."""
+        return (await self._get(f"/movie/{tmdb_id}/lists", params={"page": 1}))["results"]
+
+    async def list_movie_ids(self, list_id: int) -> list[int] | None:
+        """TMDB ids of the movies in a public list, every page; TV shows left out.
+
+        None if the list is gone or private.
+        """
+        first = await self._get_or_none(f"/list/{list_id}", params={"page": 1})
+        if first is None:
+            return None
+        rest = await asyncio.gather(
+            *(
+                self._get(f"/list/{list_id}", params={"page": page})
+                for page in range(2, first["total_pages"] + 1)
+            )
+        )
+        return [
+            item["id"]
+            for page in [first, *rest]
+            for item in page["items"]
+            if item.get("media_type") == "movie"
+        ]
+
+    async def collection_id(self, tmdb_id: int) -> int | None:
+        """The collection (franchise) a movie belongs to, if any."""
+        movie = await self._get_or_none(f"/movie/{tmdb_id}")
+        collection = (movie or {}).get("belongs_to_collection")
+        return collection["id"] if collection else None
+
+    async def collection_movie_ids(self, collection_id: int) -> list[int]:
+        """TMDB ids of a collection's movies, oldest first (unreleased ones last)."""
+        parts = (await self._get(f"/collection/{collection_id}"))["parts"]
+        return [part["id"] for part in sorted(parts, key=lambda p: p.get("release_date") or "9999")]

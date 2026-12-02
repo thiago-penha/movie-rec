@@ -1,0 +1,64 @@
+# Free-text searches for the embedding model comparison (spec Phase 9): the same request
+# in English and in Portuguese, and the film it describes. Movie documents are English
+# (TMDB), so a multilingual model should find the film from both; an English-only one
+# should struggle with the Portuguese. Plot descriptions on purpose: no titles, no names.
+
+[[query]]
+tmdb_id = 10681  # WALL·E
+en = "a robot left alone on an abandoned Earth falls in love"
+pt = "um robô deixado sozinho numa Terra abandonada se apaixona"
+
+[[query]]
+tmdb_id = 157336  # Interstellar
+en = "astronauts travel through a wormhole to find a new home for humanity"
+pt = "astronautas viajam por um buraco de minhoca para achar um novo lar para a humanidade"
+
+[[query]]
+tmdb_id = 496243  # Parasite
+en = "a poor family schemes its way into working for a wealthy household"
+pt = "uma família pobre arma um plano para trabalhar na casa de uma família rica"
+
+[[query]]
+tmdb_id = 129  # Spirited Away
+en = "a girl trapped in a world of spirits must save her parents who were turned into pigs"
+pt = "uma menina presa num mundo de espíritos precisa salvar os pais que viraram porcos"
+
+[[query]]
+tmdb_id = 238  # The Godfather
+en = "the aging head of a mafia family hands his empire to his reluctant son"
+pt = "o velho chefe de uma família mafiosa passa o império para o filho relutante"
+
+[[query]]
+tmdb_id = 194  # Amélie
+en = "a shy waitress in Paris secretly arranges happiness for the people around her"
+pt = "uma garçonete tímida em Paris arranja em segredo a felicidade das pessoas ao seu redor"
+
+[[query]]
+tmdb_id = 598  # City of God
+en = "boys grow up among drug gangs in a Rio de Janeiro slum"
+pt = "meninos crescem entre gangues de tráfico numa favela do Rio de Janeiro"
+
+[[query]]
+tmdb_id = 77  # Memento
+en = "a man who cannot form new memories hunts his wife's killer using tattoos and notes"
+pt = "um homem que não consegue formar novas memórias caça o assassino da esposa com tatuagens e bilhetes"
+
+[[query]]
+tmdb_id = 578  # Jaws
+en = "a giant shark terrorizes a beach town during the summer"
+pt = "um tubarão gigante aterroriza uma cidade de praia durante o verão"
+
+[[query]]
+tmdb_id = 862  # Toy Story
+en = "toys come to life when their owner is not looking and fear being replaced"
+pt = "brinquedos ganham vida quando o dono não está olhando e têm medo de ser substituídos"
+
+[[query]]
+tmdb_id = 329  # Jurassic Park
+en = "cloned dinosaurs escape in an island theme park"
+pt = "dinossauros clonados escapam num parque temático numa ilha"
+
+[[query]]
+tmdb_id = 313369  # La La Land
+en = "a jazz pianist and an aspiring actress fall in love in Los Angeles"
+pt = "um pianista de jazz e uma aspirante a atriz se apaixonam em Los Angeles"

@@ -63,9 +63,6 @@ def similar(
     filters: Filters,
     # Movies never to return besides the seeds (the user's watched movies).
     exclude_ids: Sequence[int] = (),
-    # Popularity prior: score = similarity + weight * log(1 + votes). The API keeps it
-    # at 0 (decision 020): even 0.02 outweighs similarity. Phase 9 sweeps it here.
-    prior_weight: float = 0.0,
 ) -> list[Result]:
     seeds = list(dict.fromkeys(movie_ids))  # dedupe, keep order
     vectors = repository.seed_vectors(session, seeds)
@@ -78,7 +75,8 @@ def similar(
         found = repository.search(
             session, vector, exclude_ids=excluded, filters=filters, limit=CANDIDATES
         )
-        return with_prior(found, prior_weight)
+        # No popularity prior here (decision 027): weight 0 only sorts.
+        return with_prior(found, 0.0)
 
     if len(seeds) == 1 or strategy == "centroid":
         # Stored vectors have length 1; their average is shorter, so normalize it back.

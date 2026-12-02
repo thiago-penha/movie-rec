@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from common.models import Movie
 from recommender import repository
 from recommender.schemas import Filters
-from recommender.similar import Result, similar, with_prior
+from recommender.similar import CANDIDATES, Result, similar, with_prior
 
 # Letterboxd ratings go from 0.5 to 5 stars. 2.75 sits between 2.5 and 3: 3 stars and up
 # pull towards a movie, 2.5 and below push away from it (spec §6.3).
@@ -28,6 +28,11 @@ UNRATED_WEIGHT = 0.25
 # "Because you liked X" rows: how many rows and how many movies in each.
 ROWS = 5
 ROW_SIZE = 10
+# Popularity prior for the main list only: score = cosine + 0.005 * log(1 + votes).
+# Picked by the Phase 9 evaluation (decision 027): same Hit@10 on TMDB lists, MRR +11%,
+# real history 60% -> 80% Hit@10; by eye it swaps a few obscure titles for well-known
+# ones near the same taste. Not used for "similar to X": it lowered the collections score.
+TASTE_POPULARITY_PRIOR = 0.005
 
 
 def movie_weight(rating: float | None, liked: bool) -> float:
@@ -95,13 +100,14 @@ def for_user(session: Session, user_id: uuid.UUID, k: int) -> ForYou:
     taste = taste_vector([e.weight for e in history], [e.vector - mean for e in history])
     results = []
     if taste is not None:
+        # Fetch more than k so the prior can lift a popular movie from just below the top
+        # k (it also re-sorts: the search may return rows slightly out of order). The
+        # similarity is the cosine to the centered taste vector: low numbers (~0.1-0.3),
+        # only meaningful for ordering.
         found = repository.search(
-            session, taste, exclude_ids=watched_ids, filters=Filters(), limit=k
+            session, taste, exclude_ids=watched_ids, filters=Filters(), limit=max(k, CANDIDATES)
         )
-        # with_prior with weight 0 only sorts: the search may return rows slightly out of
-        # order (iterative scan, relaxed order). The similarity is the cosine to the
-        # centered taste vector: low numbers (~0.1-0.3), only meaningful for ordering.
-        results = with_prior(found, 0.0)
+        results = with_prior(found, TASTE_POPULARITY_PRIOR)[:k]
 
     # The favourites: highest weight first, the most recently watched on ties (many
     # 5-star films). A row needs more than "watched it": rated above 3 stars, or liked.
