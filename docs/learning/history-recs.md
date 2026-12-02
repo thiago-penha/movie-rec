@@ -57,6 +57,23 @@ does not show a "% similar" bar. The "because you liked" rows use one movie's ow
 μ comes from pgvector's `avg(embedding)` on every request (~30 ms for 10k vectors), so a
 growing catalog never leaves it stale.
 
+## A small popularity bonus (Phase 9)
+
+The evaluation ([evaluation.md](evaluation.md)) hides some of the films a user loved and
+checks whether the list finds them. Adding `0.005 · log(1 + votes)` to each score kept the
+same hit rate on 100 TMDB lists, ranked the first hit higher (MRR 0.193 → 0.214) and
+helped the real history most (60% → 80% Hit@10). Why so small: among the nearest films
+the scores differ by only a few hundredths, and log(1 + votes) goes from ~5.3 (200 votes)
+to ~10.5 (35k votes), so 0.005 moves a film by at most ~0.026, enough to break near-ties,
+not to rank by popularity. Same history, top 10 now:
+
+> Once Upon a Time in America, Pain and Glory, In the Heat of the Night, Irreversible,
+> Léon: The Professional, I Stand Alone, Malcolm X, A Bronx Tale, Changeling, Do the Right Thing
+
+The search fetches 50 candidates instead of k, so the bonus can lift a film from just
+below the cut. The "because you liked" rows keep pure similarity: on franchises the bonus
+made "similar to X" worse.
+
 ## Latency
 
 | History | Median | Max |

@@ -52,8 +52,8 @@ class MovieOut(BaseModel):
 class SimilarItem(BaseModel):
     movie: MovieOut
     score: float = Field(
-        description="One seed or centroid: cosine similarity (+ popularity prior). "
-        "rrf: fused rank score, only meaningful for ordering."
+        description="One seed or centroid: cosine similarity. Taste list: cosine + "
+        "popularity prior. rrf: fused rank score, only meaningful for ordering."
     )
     similarity: float = Field(
         description="Cosine similarity to the closest seed (or to the centroid, or to the "

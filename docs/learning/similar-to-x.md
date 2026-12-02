@@ -49,8 +49,12 @@ from crowding the top. Measured on the 50 nearest movies of three seeds:
 E5 squeezes similarities into a narrow band (see embeddings.md), so the prior's spread is
 larger than the similarity's: the ranking would become "most voted first". The catalog is
 already only movies with ≥ 200 votes, so obscure noise is limited anyway. The API ranks by
-similarity only; `similar()` takes the weight as an argument (default 0) so Phase 9 can
-measure which value, if any, helps. It becomes a setting only if the evaluation says so.
+similarity only.
+
+**Phase 9 result** ([evaluation.md](evaluation.md), [eval-results](../eval-results.md)): on
+TMDB franchises, even w = 0.005 lowered how often a sequel reaches the top 10 (91.2% →
+89.9%; w = 0.01: 81.7%), so "similar to X" keeps w = 0. The For You list uses w = 0.005,
+where it helped ([history-recs.md](history-recs.md)).
 
 ## Speed
 
