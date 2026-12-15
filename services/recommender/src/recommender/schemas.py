@@ -26,6 +26,21 @@ class SimilarRequest(BaseModel):
     filters: Filters = Filters()
 
 
+class ExplainRequest(BaseModel):
+    movie_id: int
+    seed_ids: list[int] = Field(
+        [],
+        max_length=5,
+        description='The "similar to" seeds. Empty: explain from the user history.',
+    )
+
+
+class ExplainResponse(BaseModel):
+    movie_id: int
+    reason: str
+    cached: bool = Field(description="Served from the cache: free, not counted in the quota.")
+
+
 class MovieOut(BaseModel):
     id: int
     tmdb_id: int
