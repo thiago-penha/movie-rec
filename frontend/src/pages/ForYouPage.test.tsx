@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -43,6 +43,42 @@ describe("For you page", () => {
     const row = screen.getByRole("list", { name: "Films similar to Alien" });
     expect(within(row).getByRole("heading", { name: "Aliens" })).toBeInTheDocument();
     expect(within(row).getByText("90% similar")).toBeInTheDocument();
+  });
+
+  it("explains a pick on demand, against the history or the row's film", async () => {
+    logIn();
+    answer({
+      results: [item(catalog.arrival, 0.21)],
+      because_you_liked: [{ movie: catalog.interstellar, results: [item(catalog.aliens)] }],
+    });
+    const asked: unknown[] = [];
+    server.use(
+      http.post("*/rec/explain", async ({ request }) => {
+        const body = (await request.json()) as { movie_id: number };
+        asked.push(body);
+        if (body.movie_id === catalog.aliens.id) {
+          return HttpResponse.json(
+            { detail: "Daily limit of explanations reached.", code: "llm_quota_exceeded" },
+            { status: 429 },
+          );
+        }
+        return HttpResponse.json({ movie_id: body.movie_id, reason: "Quiet, cerebral sci-fi.", cached: false });
+      }),
+    );
+    renderWithClient(<App />, { route: "/for-you" });
+
+    const taste = await screen.findByRole("list", { name: "Recommended films" });
+    fireEvent.click(within(taste).getByRole("button", { name: "Why?" }));
+    expect(await within(taste).findByText("Quiet, cerebral sci-fi.")).toBeInTheDocument();
+
+    const row = screen.getByRole("list", { name: "Films similar to Interstellar" });
+    fireEvent.click(within(row).getByRole("button", { name: "Why?" }));
+    expect(await within(row).findByText("Daily limit of explanations reached.")).toBeInTheDocument();
+    // The taste list explains against the history (no seeds), a row against its film.
+    expect(asked).toEqual([
+      { movie_id: catalog.arrival.id, seed_ids: [] },
+      { movie_id: catalog.aliens.id, seed_ids: [catalog.interstellar.id] },
+    ]);
   });
 
   it("points to the import page while there is no history", async () => {
