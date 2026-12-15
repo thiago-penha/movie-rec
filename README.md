@@ -4,7 +4,7 @@ Movie recommendations from what you already love. Pick a few films, or upload yo
 
 Built as a portfolio and learning project: a small service-based monorepo with PostgreSQL + pgvector, embeddings, RAG and a LangGraph agent.
 
-> Status: Phase 9 (retrieval evaluation). Features arrive phase by phase.
+> Status: Phase 10 ("why this movie?" explanations with Claude). Features arrive phase by phase.
 
 ## Architecture
 
@@ -109,6 +109,18 @@ On Letterboxd: Settings → Data → Export your data. Then, logged in, open htt
 ### Recommendations from your history
 
 Once the import is done, open http://localhost:5173/for-you (or `GET /rec/me/recommendations?k=20` with your token). The main list searches near your **taste vector**: every watched film's vector weighted by your rating (3★ and up pull towards it, 2.5★ and below push away, a like adds weight), with the catalog's average vector subtracted first so the list is about your taste, not about the middle of the catalog. A small popularity bonus (0.005 · log(1 + votes)) breaks near-ties in favour of better-known films, the setting the evaluation picked. Below it, "Because you liked X" rows for your top-rated films. Watched films never appear. How and why: [docs/learning/history-recs.md](docs/learning/history-recs.md).
+
+### "Why this movie?"
+
+Logged in, every recommended film has a **Why?** link: CineMatch retrieves the film's data, the films you liked (the ones you picked, or your closest favourites) and the two most relevant excerpts of its TMDB reviews, and asks Claude (Haiku) for a two-sentence reason based only on that text. How it works: [docs/learning/rag.md](docs/learning/rag.md).
+
+Setup (optional: everything else works without it):
+
+1. Create a key at https://platform.claude.com and **set a monthly spend limit and an email alert** there (Limits). That limit is the hard stop on cost.
+2. In `.env`: `ANTHROPIC_API_KEY=...` and `LLM_ENABLED=true` (see `.env.example` for the quota, daily budget and prices).
+3. Fetch and embed the reviews once (~10 min to fetch, ~1 h to embed on CPU): `docker compose run --rm ingestion python -m ingestion.cli reviews`.
+
+Answers are cached, each user gets 20 explanations a day (cached ones are free), and the app stops calling Claude once the day's estimated cost reaches `LLM_GLOBAL_DAILY_BUDGET_USD`. Tests use a fake LLM: they never call Claude.
 
 ### Evaluation
 

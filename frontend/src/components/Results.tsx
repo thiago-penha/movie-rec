@@ -1,4 +1,7 @@
-import type { SimilarItem } from "../api.ts";
+import { useMutation } from "@tanstack/react-query";
+
+import { errorMessage, explainMovie, type SimilarItem } from "../api.ts";
+import { useSession } from "../session.ts";
 
 export const GRID = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-4 gap-y-8 sm:gap-x-5";
 
@@ -9,7 +12,41 @@ function formatRuntime(minutes: number): string {
   return rest ? `${hours}h ${rest}m` : `${hours}h`;
 }
 
-export function ResultCard({ item, showSimilarity = true }: { item: SimilarItem; showSimilarity?: boolean }) {
+// "Why?": asks the recommender for a short reason, on demand. On demand because each
+// answer is an LLM call that counts towards the user's daily quota (cached ones are free).
+function Why({ movieId, seedIds }: { movieId: number; seedIds: number[] }) {
+  const explanation = useMutation({ mutationFn: () => explainMovie(movieId, seedIds) });
+  return (
+    // aria-live: screen readers announce the reason (or the error) when it arrives.
+    <div aria-live="polite" className="text-sm">
+      {explanation.isSuccess ? (
+        <p className="text-ink">{explanation.data.reason}</p>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={() => explanation.mutate()}
+            disabled={explanation.isPending}
+            className="text-sm font-semibold text-accent underline-offset-4 hover:underline disabled:cursor-wait disabled:text-ink-2"
+          >
+            {explanation.isPending ? "Thinking…" : "Why?"}
+          </button>
+          {explanation.isError && <p className="mt-1 text-xs text-error">{errorMessage(explanation.error)}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+type CardProps = {
+  item: SimilarItem;
+  showSimilarity?: boolean;
+  /** Films to explain the pick against ([] = the user's history). Absent: no "Why?". */
+  explainSeeds?: number[];
+};
+
+export function ResultCard({ item, showSimilarity = true, explainSeeds }: CardProps) {
+  const session = useSession();
   const { movie } = item;
   // Cosine similarity, shown as is. Embedding models squeeze it into a narrow band
   // (~80-95%), so the order matters more than the number itself.
@@ -49,6 +86,8 @@ export function ResultCard({ item, showSimilarity = true }: { item: SimilarItem;
           <span className="text-xs text-ink-2 tabular-nums">{percent}% similar</span>
         </div>
       )}
+      {/* Logged in only: explanations count towards a per-user quota (spec §10.2). */}
+      {session && explainSeeds && <Why movieId={movie.id} seedIds={explainSeeds} />}
     </li>
   );
 }
@@ -73,12 +112,13 @@ export function Skeleton({ label = "Finding similar movies…" }: { label?: stri
 
 type Props = {
   items: SimilarItem[] | undefined;
+  seedIds: number[];
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
 };
 
-export function Results({ items, isLoading, isError, onRetry }: Props) {
+export function Results({ items, seedIds, isLoading, isError, onRetry }: Props) {
   if (isError) {
     return (
       <div role="alert" className="flex max-w-xl flex-col items-start gap-3 rounded-xl bg-error-bg p-5 text-error">
@@ -105,7 +145,7 @@ export function Results({ items, isLoading, isError, onRetry }: Props) {
   return (
     <ul aria-label="Similar movies" className={GRID}>
       {items.map((item) => (
-        <ResultCard key={item.movie.id} item={item} />
+        <ResultCard key={item.movie.id} item={item} explainSeeds={seedIds} />
       ))}
     </ul>
   );

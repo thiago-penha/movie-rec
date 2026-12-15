@@ -205,6 +205,7 @@ export function SimilarFinder() {
           </h2>
           <Results
             items={similar.data}
+            seedIds={ids}
             isLoading={similar.isPending && similar.fetchStatus === "fetching"}
             isError={similar.isError}
             onRetry={() => similar.refetch()}

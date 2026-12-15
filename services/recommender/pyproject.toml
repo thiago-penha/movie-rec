@@ -4,9 +4,11 @@ version = "0.1.0"
 description = "CineMatch recommender: vector search, RAG explanations, LangGraph agent."
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.16",
     "cinematch-common",
     "fastapi>=0.115",
     "numpy>=2",
+    "slowapi>=0.1.9",
     "uvicorn[standard]>=0.34",
 ]
 

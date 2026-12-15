@@ -22,7 +22,7 @@ function Carousel({ row }: { row: BecauseYouLiked }) {
         className="flex snap-x gap-4 overflow-x-auto pb-3 focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-accent sm:gap-5 [&>li]:w-36 [&>li]:shrink-0 [&>li]:snap-start sm:[&>li]:w-40"
       >
         {row.results.map((item) => (
-          <ResultCard key={item.movie.id} item={item} />
+          <ResultCard key={item.movie.id} item={item} explainSeeds={[row.movie.id]} />
         ))}
       </ul>
     </section>
@@ -108,7 +108,7 @@ export function ForYouPage() {
             {results.map((item) => (
               // No "% similar" bar: the score is a cosine to the centered taste vector
               // (~0.2), only meaningful for ordering, and would read as a poor match.
-              <ResultCard key={item.movie.id} item={item} showSimilarity={false} />
+              <ResultCard key={item.movie.id} item={item} showSimilarity={false} explainSeeds={[]} />
             ))}
           </ul>
         </section>

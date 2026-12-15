@@ -118,6 +118,19 @@ export function getRecommendations(): Promise<Recommendations> {
   return request("/rec/me/recommendations?k=20");
 }
 
+// --- "Why this movie?" explanations (Phase 10) ---
+
+export type Explanation = { movie_id: number; reason: string; cached: boolean };
+
+/** Why `movieId` fits the seeds; with no seeds, why it fits the user's history. */
+export function explainMovie(movieId: number, seedIds: number[]): Promise<Explanation> {
+  return request("/rec/explain", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ movie_id: movieId, seed_ids: seedIds }),
+  });
+}
+
 // --- Letterboxd import (Phase 7) ---
 
 export type ImportStatus = {
