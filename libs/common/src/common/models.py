@@ -166,6 +166,47 @@ class MovieEmbedding(Base):
     )
 
 
+class MovieReview(Base):
+    """Owner: ingestion. Public reviews (TMDB) that RAG explanations quote (Phase 10)."""
+
+    __tablename__ = "movie_reviews"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    movie_id: Mapped[int] = mapped_column(ForeignKey("movies.id", ondelete="CASCADE"))
+    source: Mapped[str] = mapped_column(server_default="tmdb")
+    # The review's id at the source: re-fetching inserts only reviews not stored yet.
+    source_id: Mapped[str]
+    author: Mapped[str]
+    content: Mapped[str]
+    rating: Mapped[float | None]  # TMDB: 0-10, often missing
+    written_at: Mapped[datetime | None]
+
+    __table_args__ = (UniqueConstraint("source", "source_id"),)
+
+
+class ReviewChunk(Base):
+    """Owner: ingestion. A review split into ~250-token pieces, each with a vector.
+
+    Explanations quote the 2 chunks of a movie closest to what the user asked for: a
+    whole review is too long for the prompt, and one paragraph is usually the part
+    that matters.
+    """
+
+    __tablename__ = "review_chunks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    review_id: Mapped[int] = mapped_column(ForeignKey("movie_reviews.id", ondelete="CASCADE"))
+    # Copied from the review so "the chunks of movie X" needs no join.
+    movie_id: Mapped[int] = mapped_column(ForeignKey("movies.id", ondelete="CASCADE"), index=True)
+    chunk_index: Mapped[int]
+    content: Mapped[str]
+    token_count: Mapped[int]
+    # Same model as movie_embeddings (settings.embedding_model), normalized.
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIM))
+
+    __table_args__ = (UniqueConstraint("review_id", "chunk_index"),)
+
+
 class LetterboxdImport(Base):
     """Owner: api (the ingestion worker updates status and counters)."""
 

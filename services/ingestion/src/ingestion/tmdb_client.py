@@ -120,6 +120,11 @@ class TmdbClient:
             f"/movie/{tmdb_id}", params={"append_to_response": "keywords,credits"}
         )
 
+    async def movie_reviews(self, tmdb_id: int) -> list[dict[str, Any]]:
+        """First page (up to 20) of a movie's TMDB reviews, oldest first. [] if unknown."""
+        page = await self._get_or_none(f"/movie/{tmdb_id}/reviews", params={"page": 1})
+        return page["results"] if page else []
+
     # --- Evaluation data (Phase 9) ---
 
     async def movie_lists(self, tmdb_id: int) -> list[dict[str, Any]]:
